@@ -1,4 +1,4 @@
-# Dashboard SV3
+# Dashboard
 
 Chạy `npm run dev` và mở [/admin/dashboard](http://localhost:3000/admin/dashboard).
 API `GET /api/admin/analytics` nhận các bộ lọc tùy chọn `month` (YYYY-MM), `collection`, `campaign`.
@@ -14,10 +14,6 @@ Dữ liệu sinh trong bộ nhớ theo hạt giống cố định, từ tháng 9
 - RFM chỉ xét đơn trong kỳ đã lọc. R tính đến cuối kỳ, F đếm đơn đã trả tiền, M tính sau hoàn. Ngưỡng nhóm là giả định minh họa được ghi dưới biểu đồ.
 - Biểu đồ chiến dịch so sánh mọi nguồn trong tháng và bộ sưu tập đang chọn. Độ dài thanh biểu diễn số đơn so với nguồn cao nhất. Đăng nhập lỗi chỉ lọc theo thời gian.
 - Thử chọn tháng 10/2025 và Basic, để mọi chiến dịch. Kết quả dự kiến là 74 phiên, 14 đơn, 6.437.000 đồng và 1/14 sản phẩm đổi trả.
-
-## Khi tích hợp
-
-Phối hợp SV1 để kiểm tra quyền admin ở máy chủ trước khi trả dữ liệu thật. Thay nguồn trong repository.ts và danh sách bộ lọc mẫu bằng dữ liệu PostgreSQL. Giữ kiểu Report cho giao diện. Dùng visit_id, thời gian và thứ tự sự kiện từ SV2, đối chiếu purchase do máy chủ xác nhận theo order_id. Tách giao dịch thử lại khỏi số đơn. Tổng hợp riêng dòng hàng, số lượng đã giao, khoản hoàn và số lượng trả theo order_item_id trước khi nối để tránh nhân đôi. Chốt quy tắc phân bổ doanh thu đơn nhiều bộ sưu tập và khoảng thời gian với nhóm.
 
 ## Kiểm tra bộ lọc và xuất báo cáo
 

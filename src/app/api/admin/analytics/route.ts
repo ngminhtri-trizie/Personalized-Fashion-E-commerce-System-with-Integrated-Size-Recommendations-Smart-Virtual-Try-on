@@ -17,7 +17,6 @@ export async function GET(request: Request) {
   ) {
     return Response.json({ error: "Bộ lọc không hợp lệ" }, { status: 400 });
   }
-  // Only simulated data is public. Require SV1 admin authorization before adding SQL.
   const report = getReport(
     custom ? range : monthPeriod(month),
     collection,
