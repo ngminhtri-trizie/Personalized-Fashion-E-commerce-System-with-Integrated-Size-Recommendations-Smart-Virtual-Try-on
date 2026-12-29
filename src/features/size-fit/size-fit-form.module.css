@@ -1,0 +1,40 @@
+.panel {
+  margin: 1.5rem 0 1.25rem;
+  padding: 1.15rem;
+  color: #282d23;
+  background: #eef0e7;
+  border: 1px solid #ced4c2;
+}
+.panel h2 {
+  margin: 0 0 .4rem;
+  font: 700 1.08rem/1.3 "Segoe UI", Arial, sans-serif;
+  letter-spacing: normal;
+}
+.panel p { margin: 0; }
+.form {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: .7rem;
+  margin-top: .8rem;
+}
+.field { flex: 1 1 155px; min-width: 0; display: grid; gap: .25rem; }
+.form label { font-weight: 600; }
+.form input, .form button {
+  min-height: 44px;
+  padding: .55rem .75rem;
+  font: inherit;
+  border: 1px solid #aeb6a0;
+  border-radius: 0;
+}
+.form input { width: 100%; background: #fffefa; color: #282d23; }
+.form button {
+  background: #414a34;
+  color: #fffdf5;
+  border-color: #414a34;
+  cursor: pointer;
+}
+.form :focus-visible { outline: 2px solid #5f3a1b; outline-offset: 3px; }
+.result:not(:empty) { margin-top: .9rem; }
+.result ul { padding: 0; list-style: none; }
+.result li { display: flex; flex-wrap: wrap; gap: .2rem .65rem; margin-top: .3rem; }

@@ -9,10 +9,12 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "better-auth": "^1.7.32",
     "next": "16.5.3",
     "pg": "^8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "vnpay": "2.5.2"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
