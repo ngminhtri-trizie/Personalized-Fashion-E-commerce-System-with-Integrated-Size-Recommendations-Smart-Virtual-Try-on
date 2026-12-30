@@ -17,6 +17,7 @@
     "vnpay": "2.5.2"
   },
   "devDependencies": {
+    "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
@@ -24,6 +25,7 @@
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
+    "postcss": "8.5.35",
     "tailwindcss": "4.3.3",
     "typescript": "^5"
   }
