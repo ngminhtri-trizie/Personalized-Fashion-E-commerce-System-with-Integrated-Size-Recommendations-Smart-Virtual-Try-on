@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { CampaignCapture } from "@/features/marketing/campaign-capture";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -10,7 +11,13 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="vi">
-      <body>{children}</body>
+      <body>
+        <Suspense fallback={null}>
+          <CampaignCapture />
+        </Suspense>
+
+        {children}
+      </body>
     </html>
   );
 }

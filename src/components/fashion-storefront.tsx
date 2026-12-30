@@ -33,7 +33,7 @@ export function Storefront({
   active,
 }: {
   children: ReactNode;
-  active: "home" | "products" | "cart";
+  active: "home" | "products" | "cart" | "lookbook";
 }) {
   return (
     <div className="ff-shell">
@@ -60,6 +60,13 @@ export function Storefront({
               aria-current={active === "products" ? "page" : undefined}
             >
               Sản phẩm
+            </Link>
+
+            <Link
+              href="/lookbook"
+              aria-current={active === "lookbook" ? "page" : undefined}
+            >
+              Lookbook
             </Link>
 
             <Link href="/#chon-size">Chọn size</Link>

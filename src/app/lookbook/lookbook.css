@@ -1,0 +1,58 @@
+.ff-shell .ff-lookbook-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(20px, 4vw, 48px);
+}
+
+.ff-lookbook-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--ff-line);
+  background: #fdfaf3;
+  overflow: hidden;
+}
+
+.ff-lookbook-card .ff-product-image {
+  aspect-ratio: 4 / 4.3;
+}
+
+.ff-lookbook-copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  padding: clamp(20px, 3vw, 36px);
+}
+
+.ff-lookbook-copy h3 {
+  margin: 0;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(1.6rem, 3vw, 2.4rem);
+  font-weight: 400;
+  line-height: 1.2;
+  color: var(--ff-ink);
+}
+
+.ff-lookbook-copy > p:not(.ff-kicker) {
+  color: var(--ff-muted);
+  line-height: 1.7;
+}
+
+.ff-lookbook-copy .ff-button {
+  margin-top: auto;
+}
+
+#bo-suu-tap {
+  scroll-margin-top: 24px;
+}
+
+@media (max-width: 680px) {
+  .ff-shell .ff-lookbook-grid {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+
+  .ff-lookbook-copy {
+    padding: 22px;
+  }
+}
