@@ -28,7 +28,6 @@ async function AdminProducts() {
     <>
       <h1 className="text-3xl font-semibold">Quản trị sản phẩm</h1>
       <SignOutButton />
-      <Link className="mr-4 underline" href="/admin/dashboard">Thống kê</Link>
       <Link className="underline" href="/admin/orders">Quản lý đơn hàng</Link>
       <ProductForm />
       <h2 className="text-xl font-semibold">Danh sách sản phẩm</h2>

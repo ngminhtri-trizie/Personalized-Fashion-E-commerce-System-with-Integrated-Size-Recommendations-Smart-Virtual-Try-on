@@ -54,7 +54,6 @@ async function OrderList() {
 
   return (
     <main className="mx-auto max-w-3xl space-y-4 p-5">
-      <Link className="mr-4 underline" href="/admin/dashboard">Thống kê</Link>
       <Link href="/admin/products" className="underline">Quản trị sản phẩm</Link>
       <h1 className="text-2xl font-semibold">Quản lý đơn hàng</h1>
       {rows.length === 0 && <p>Chưa có đơn hàng.</p>}

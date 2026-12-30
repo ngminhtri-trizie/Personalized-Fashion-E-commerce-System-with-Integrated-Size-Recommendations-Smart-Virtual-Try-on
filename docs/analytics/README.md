@@ -1,6 +1,6 @@
 # Báo cáo kinh doanh Fashion Fit
 
-Truy cập `/admin/dashboard` hoặc chọn **Thống kê** trong trang quản trị đơn hàng và sản phẩm. Chạy kiểm thử bằng `npm run test:analytics`.
+Truy cập trực tiếp `/admin/dashboard`. Khi tích hợp menu quản trị, thêm liên kết **Thống kê** đến đường dẫn này. Chạy kiểm thử bằng `npm run test:analytics`.
 
 ## Dữ liệu cửa hàng
 
