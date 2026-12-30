@@ -4,6 +4,8 @@ import { bounds, validPeriod } from "@/lib/analytics/period";
 import { dailyCsv } from "@/lib/analytics/csv";
 import { Members } from "./Members";
 import dynamic from "next/dynamic";
+import Link from "next/link";
+import type { SalesReport } from "@/lib/analytics/postgres";
 import type { Report } from "@/lib/analytics/report";
 import { campaigns, collections, months, sizes } from "@/lib/analytics/mock";
 const Charts = dynamic(() => import("./Charts"), { ssr: false });
@@ -16,7 +18,7 @@ const pct = (n: number, total: number) =>
     : "—";
 const date = (m: string) => m.split("-").reverse().join("/");
 const labels = ["Xem sản phẩm", "Thử đồ ảo", "Thêm giỏ", "Thanh toán"];
-const colors = ["#126b5a", "#76bca6", "#efaa64", "#a79bcc"];
+const colors = ["#515e3e", "#99aa7e", "#efaa64", "#a79bcc"];
 
 function Heatmap({ items }: { items: Report["items"] }) {
   const [selected, select] = useState<{
@@ -108,27 +110,51 @@ function Panels({
   campaign,
   choose,
 }: {
-  r: Report;
+  r: Report | SalesReport;
   campaign: string;
   choose: (v: string) => void;
 }) {
   const [orders, setOrders] = useState(false);
   const [group, setGroup] = useState("");
   const customers = r.segments.reduce((s, g) => s + g.value, 0);
-  const cards = [
-    ["Doanh thu thuần", num(r.revenue) + " ₫", "Đã trừ tiền hoàn"],
-    ["Đơn đã thanh toán", num(r.paid), num(r.attempts) + " lần thanh toán"],
-    [
-      "Tỷ lệ chuyển đổi",
-      pct(r.paid, r.visits),
-      num(r.visits) + " phiên truy cập",
-    ],
-    [
-      "Tỷ lệ đổi trả",
-      pct(r.returned, r.delivered),
-      r.returned + " / " + r.delivered + " sản phẩm đã giao",
-    ],
-  ];
+  const cards =
+    "source" in r
+      ? [
+          ["Doanh thu", num(r.revenue) + " ₫", "Theo ngày thanh toán"],
+          [
+            "Đơn đã thanh toán",
+            num(r.paid),
+            num(r.attempts) + " giao dịch có kết quả",
+          ],
+          [
+            "Sản phẩm đã giao",
+            num(r.delivered),
+            num(r.stages.delivered) + " đơn đã giao",
+          ],
+          [
+            "Thanh toán lỗi",
+            pct(r.attempts - r.paid, r.attempts),
+            num(r.attempts - r.paid) + " giao dịch thất bại",
+          ],
+        ]
+      : [
+          ["Doanh thu thuần", num(r.revenue) + " ₫", "Đã trừ tiền hoàn"],
+          [
+            "Đơn đã thanh toán",
+            num(r.paid),
+            num(r.attempts) + " lần thanh toán",
+          ],
+          [
+            "Tỷ lệ chuyển đổi",
+            pct(r.paid, r.visits),
+            num(r.visits) + " phiên truy cập",
+          ],
+          [
+            "Tỷ lệ đổi trả",
+            pct(r.returned, r.delivered),
+            r.returned + " / " + r.delivered + " sản phẩm đã giao",
+          ],
+        ];
   return (
     <>
       <div className="kpis">
@@ -168,40 +194,82 @@ function Panels({
           <p>
             {orders
               ? "Đơn đã thanh toán theo ngày"
-              : "Doanh thu thuần theo ngày · VND"}
+              : "source" in r
+                ? "Doanh thu theo ngày · VND"
+                : "Doanh thu thuần theo ngày · VND"}
           </p>
           <Charts kind="sales" report={r} orders={orders} />
         </section>
-        <section className="panel">
-          <h2>Phễu chuyển đổi</h2>
-          <p>Phiên đi qua từng bước theo thứ tự</p>
-          {r.funnel.map((n, i) => (
-            <div key={i} className="step">
-              <div className="row">
-                <span>{labels[i]}</span>
-                <span>
-                  <b>{num(n)}</b>　{pct(n, r.funnel[0])}
-                </span>
+        {"source" in r ? (
+          <section className="panel">
+            <h2>Tiến độ giao hàng</h2>
+            <p>Trạng thái hiện tại của đơn đã thanh toán trong kỳ</p>
+            {Object.entries(r.stages).map(([stage, n], i) => (
+              <div key={stage} className="step">
+                <div className="row">
+                  <span>
+                    {["Chờ xử lý", "Đang đóng gói", "Đang giao", "Đã giao"][i]}
+                  </span>
+                  <b>
+                    {n} · {pct(n, r.paid)}
+                  </b>
+                </div>
+                <div className="track">
+                  <div
+                    style={{ width: (100 * n) / Math.max(1, r.paid) + "%" }}
+                  />
+                </div>
               </div>
-              <div className="track">
-                <div
-                  style={{
-                    width: !r.funnel[0] ? "0" : (100 * n) / r.funnel[0] + "%",
-                    background: ["#126b5a", "#34947d", "#69b49f", "#eea35d"][i],
-                  }}
-                />
+            ))}
+            <Link className="underline" href="/admin/orders">
+              Xem đơn hàng →
+            </Link>
+          </section>
+        ) : (
+          <>
+            <section className="panel">
+              <h2>Phễu chuyển đổi</h2>
+              <p>Phiên đi qua từng bước theo thứ tự</p>
+              {r.funnel.map((n, i) => (
+                <div key={i} className="step">
+                  <div className="row">
+                    <span>{labels[i]}</span>
+                    <span>
+                      <b>{num(n)}</b>　{pct(n, r.funnel[0])}
+                    </span>
+                  </div>
+                  <div className="track">
+                    <div
+                      style={{
+                        width: !r.funnel[0]
+                          ? "0"
+                          : (100 * n) / r.funnel[0] + "%",
+                        background: [
+                          "#515e3e",
+                          "#76875e",
+                          "#a4b58b",
+                          "#eea35d",
+                        ][i],
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+              <div className="row foot">
+                <span>Mua không thử đồ</span>
+                <b>{r.direct} phiên</b>
               </div>
-            </div>
-          ))}
-          <div className="row foot">
-            <span>Mua không thử đồ</span>
-            <b>{r.direct} phiên</b>
-          </div>
-        </section>
-        <Heatmap items={r.items} />
+            </section>
+            <Heatmap items={r.items} />
+          </>
+        )}
         <section className="panel">
           <h2>Phân khúc khách hàng</h2>
-          <p>Chọn một nhóm để xem RFM từng khách</p>
+          <p>
+            {"source" in r
+              ? "Tài khoản có đơn đã thanh toán · Mã khách chỉ dùng trong báo cáo này"
+              : "Chọn một nhóm để xem RFM từng khách"}
+          </p>
           <div className="rfm-ring">
             <Charts kind="rfm" report={r} onSegment={setGroup} />
             <div>
@@ -234,40 +302,47 @@ function Panels({
             mua 1 đơn.
           </details>
         </section>
-        <section className="panel" id="channels">
-          <h2>Hiệu quả chiến dịch</h2>
-          <p>So sánh mọi nguồn trong kỳ · Chọn nguồn để lọc các biểu đồ khác</p>
-          {r.channels.map((ch) => (
-            <button
-              key={ch.name}
-              className="channel"
-              aria-pressed={campaign === ch.name}
-              onClick={() => choose(campaign === ch.name ? "" : ch.name)}
-            >
-              <span className="row">
-                <b>{ch.name}</b>
-                <span>
-                  {ch.paid} đơn / {ch.visits} phiên · {pct(ch.paid, ch.visits)}
+        {!("source" in r) && (
+          <section className="panel" id="channels">
+            <h2>Hiệu quả chiến dịch</h2>
+            <p>
+              So sánh mọi nguồn trong kỳ · Chọn nguồn để lọc các biểu đồ khác
+            </p>
+            {r.channels.map((ch) => (
+              <button
+                key={ch.name}
+                className="channel"
+                aria-pressed={campaign === ch.name}
+                onClick={() => choose(campaign === ch.name ? "" : ch.name)}
+              >
+                <span className="row">
+                  <b>{ch.name}</b>
+                  <span>
+                    {ch.paid} đơn / {ch.visits} phiên ·{" "}
+                    {pct(ch.paid, ch.visits)}
+                  </span>
                 </span>
-              </span>
-              <span className="track">
-                <span
-                  style={{
-                    width:
-                      (100 * ch.paid) /
-                        Math.max(1, ...r.channels.map((c) => c.paid)) +
-                      "%",
-                  }}
-                />
-              </span>
-            </button>
-          ))}
-        </section>
+                <span className="track">
+                  <span
+                    style={{
+                      width:
+                        (100 * ch.paid) /
+                          Math.max(1, ...r.channels.map((c) => c.paid)) +
+                        "%",
+                    }}
+                  />
+                </span>
+              </button>
+            ))}
+          </section>
+        )}
         <section className="panel">
           <h2>Giám sát vận hành</h2>
           <p>
-            Thanh toán lỗi {pct(r.attempts - r.paid, r.attempts)} · Đăng nhập
-            lỗi toàn hệ thống theo kỳ
+            Thanh toán lỗi {pct(r.attempts - r.paid, r.attempts)}
+            {"source" in r
+              ? " · Không tính giao dịch đang chờ"
+              : " · Đăng nhập lỗi toàn hệ thống theo kỳ"}
           </p>
           <Charts kind="security" report={r} />
         </section>
@@ -276,15 +351,31 @@ function Panels({
   );
 }
 
-export default function Dashboard() {
+export default function Dashboard({
+  live,
+}: {
+  live?: { today: string; collections: string[] };
+}) {
+  const limits = live ? { from: "2000-01-01", to: live.today } : bounds;
+  const initial = live
+    ? {
+        from: new Date(Date.parse(live.today) - 29 * 86400000)
+          .toISOString()
+          .slice(0, 10),
+        to: live.today,
+      }
+    : bounds;
   const [month, setMonth] = useState("");
   const [collection, setCollection] = useState("");
   const [campaign, setCampaign] = useState("");
-  const [result, setResult] = useState<{ query: string; data?: Report }>();
-  const [range, setRange] = useState(bounds);
-  const custom = month === "custom";
+  const [result, setResult] = useState<{
+    query: string;
+    data?: Report | SalesReport;
+  }>();
+  const [range, setRange] = useState(initial);
+  const custom = !!live || month === "custom";
   const query =
-    custom && !validPeriod(range)
+    custom && !validPeriod(range, limits)
       ? ""
       : new URLSearchParams({
           ...(custom ? range : { month }),
@@ -312,49 +403,62 @@ export default function Dashboard() {
           <div className="brand">
             Fashion Fit <span>QUẢN TRỊ</span>
           </div>
-          <span className="badge">Dữ liệu mô phỏng</span>
+          {live && (
+            <nav>
+              <Link href="/admin/products">Sản phẩm</Link>
+              <Link href="/admin/orders">Đơn hàng</Link>
+              <Link href="/">Cửa hàng</Link>
+            </nav>
+          )}
+          <span className="badge">
+            {live ? "Dữ liệu cửa hàng" : "Dữ liệu mô phỏng"}
+          </span>
         </div>
       </header>
       <div className="wrap content">
         <div className="row heading">
           <h1>Tổng quan kinh doanh</h1>
           <div className="filters">
-            <select
-              aria-label="Thời gian"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-            >
-              <option value="">09 – 12/2025</option>
-              <option value="custom">Khoảng ngày…</option>
-              {months.map((m) => (
-                <option value={m} key={m}>
-                  Tháng {date(m)}
-                </option>
-              ))}
-            </select>
+            {!live && (
+              <select
+                aria-label="Thời gian"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
+              >
+                <option value="">09 – 12/2025</option>
+                <option value="custom">Khoảng ngày…</option>
+                {months.map((m) => (
+                  <option value={m} key={m}>
+                    Tháng {date(m)}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
               aria-label="Bộ sưu tập"
               value={collection}
               onChange={(e) => setCollection(e.target.value)}
             >
               <option value="">Mọi bộ sưu tập</option>
-              {collections.map((c) => (
+              {(live?.collections ?? collections).map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
-            <select
-              aria-label="Chiến dịch"
-              value={campaign}
-              onChange={(e) => setCampaign(e.target.value)}
-            >
-              <option value="">Mọi chiến dịch</option>
-              {campaigns.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+            {!live && (
+              <select
+                aria-label="Chiến dịch"
+                value={campaign}
+                onChange={(e) => setCampaign(e.target.value)}
+              >
+                <option value="">Mọi chiến dịch</option>
+                {campaigns.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            )}
             <button
               onClick={() => {
-                setRange(bounds);
+                setRange(initial);
                 setMonth("");
                 setCollection("");
                 setCampaign("");
@@ -372,8 +476,8 @@ export default function Dashboard() {
                   {key === "from" ? "Từ ngày" : "Đến ngày"}{" "}
                   <input
                     type="date"
-                    min={bounds.from}
-                    max={bounds.to}
+                    min={limits.from}
+                    max={limits.to}
                     value={range[key]}
                     onChange={(e) =>
                       setRange({ ...range, [key]: e.target.value })
@@ -405,10 +509,18 @@ export default function Dashboard() {
             </a>
           )}
         </div>
+        {live && (
+          <p>
+            Giờ Việt Nam · Chưa có dữ liệu hoàn tiền, đổi trả, hành vi truy cập
+            và nhật ký đăng nhập.
+          </p>
+        )}
         {!query ? (
           <p role="alert">
-            Chọn khoảng ngày hợp lệ từ 01/09 đến 31/12/2025. Ngày bắt đầu phải
-            trước hoặc trùng ngày kết thúc.
+            {live
+              ? "Chọn tối đa 366 ngày, đến hôm nay."
+              : "Chọn khoảng ngày hợp lệ từ 01/09 đến 31/12/2025."}{" "}
+            Ngày bắt đầu phải trước hoặc trùng ngày kết thúc.
           </p>
         ) : result?.query !== query ? (
           <div role="status">Đang tải báo cáo…</div>

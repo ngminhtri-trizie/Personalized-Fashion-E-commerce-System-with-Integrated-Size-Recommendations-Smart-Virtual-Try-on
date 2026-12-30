@@ -1,9 +1,20 @@
-# Dashboard
+# Báo cáo kinh doanh Fashion Fit
 
-Chạy `npm run dev` và mở [/admin/dashboard](http://localhost:3000/admin/dashboard).
-API `GET /api/admin/analytics` nhận các bộ lọc tùy chọn `month` (YYYY-MM), `collection`, `campaign`.
-Mặc định dùng `ANALYTICS_DATA_SOURCE=mock`. Nguồn khác trả về HTTP 503. Không cần DATABASE_URL cho hai đường dẫn này.
-Chạy kiểm thử bằng `node --import tsx --test src/lib/analytics/report.test.ts`.
+Truy cập `/admin/dashboard` hoặc chọn **Thống kê** trong trang quản trị đơn hàng và sản phẩm. Chạy kiểm thử bằng `node --import tsx --test src/lib/analytics/*.test.ts`.
+
+## Dữ liệu cửa hàng
+
+Khi có `DATABASE_URL`, báo cáo mặc định đọc PostgreSQL. Dùng cùng `BETTER_AUTH_URL` và `BETTER_AUTH_SECRET` với website. Cần đủ năm migration trong `db/migrations`. Đăng nhập bằng tài khoản có vai trò `admin`. Trang báo cáo và API đều kiểm tra phiên đăng nhập.
+
+- Mặc định xem 30 ngày gần nhất theo giờ Việt Nam. API `GET /api/admin/analytics?from=2026-01-01&to=2026-01-31` nhận thêm `collection`, tối đa 366 ngày kể cả hai đầu.
+- Ngày báo cáo dựa vào `payments.updated_at` khi VNPay cập nhật kết quả. Tính doanh thu khi cả đơn và thanh toán đều là `paid`. Bỏ qua giao dịch chờ. Tỷ lệ lỗi bằng số giao dịch thất bại chia tổng số đã có kết quả.
+- Khi lọc bộ sưu tập, chỉ cộng giá mua nhân số lượng của các dòng hàng phù hợp. Mỗi đơn xuất hiện một lần trong từng bộ lọc. Một đơn có thể chứa nhiều bộ sưu tập nên không cộng số đơn từ các bộ lọc khác nhau.
+- Trạng thái giao hàng là trạng thái hiện tại của các đơn đã thanh toán trong kỳ. RFM nhóm theo tài khoản, chỉ hiển thị mã tạm trong phạm vi báo cáo. Đơn mất liên kết tài khoản vẫn tính vào doanh thu.
+- Chưa có nguồn dữ liệu hoàn tiền, đổi trả, sự kiện, chiến dịch và đăng nhập lỗi. Doanh thu cửa hàng chưa trừ tiền hoàn. Các phân tích còn thiếu chỉ có trong bản mô phỏng.
+
+## Bản mô phỏng
+
+Chạy `npm run dev` và mở [Dashboard](http://localhost:3000/admin/dashboard). Khi không có `DATABASE_URL`, chỉ trang báo cáo và API báo cáo được thiết kế để chạy độc lập trong môi trường phát triển. Khi đã cấu hình CSDL, có thể đặt `ANALYTICS_DATA_SOURCE=mock` rồi khởi động lại để thử dữ liệu mẫu với quyền quản trị. Đặt lại `postgres` để đọc dữ liệu cửa hàng. API mô phỏng nhận `month` hoặc `from` và `to`, cùng `collection` và `campaign`.
 
 ## Cách đọc số liệu
 

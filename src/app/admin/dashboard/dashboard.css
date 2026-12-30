@@ -1,13 +1,13 @@
 .ff {
-  background: #f4f6f4;
-  color: #192d2b;
+  background: #f8f5ee;
+  color: #252820;
   font:
     14px/1.45 Arial,
     sans-serif;
   min-height: 100vh;
-  --line: #dee5e1;
-  --muted: #607471;
-  --green: #116554;
+  --line: #d8d1c0;
+  --muted: #646358;
+  --green: #414a34;
 }
 .ff .wrap {
   width: min(1320px, 93%);
@@ -119,9 +119,9 @@
   color: var(--muted);
 }
 .ff article:first-child {
-  background: #104f44;
-  color: #d0ebe2;
-  border-color: #104f44;
+  background: #414a34;
+  color: #efeadf;
+  border-color: #414a34;
 }
 .ff article:first-child strong {
   color: white;
@@ -178,7 +178,7 @@
   margin-top: 6px;
 }
 .ff .track > * {
-  background: #389782;
+  background: #75875e;
 }
 .ff .foot {
   border-top: 1px solid var(--line);
@@ -377,4 +377,27 @@
 }
 .ff .members :is(td, th):first-child {
   text-align: left;
+}
+.ff header .row {
+  flex-wrap: wrap;
+}
+.ff nav {
+  display: flex;
+  gap: 18px;
+  font-weight: 600;
+  color: var(--green);
+}
+.ff nav a:hover {
+  text-decoration: underline;
+}
+.ff h1 {
+  font-family: Georgia, serif;
+  font-weight: 400;
+}
+@media (max-width: 700px) {
+  .ff nav {
+    order: 3;
+    width: 100%;
+    font-size: 13px;
+  }
 }

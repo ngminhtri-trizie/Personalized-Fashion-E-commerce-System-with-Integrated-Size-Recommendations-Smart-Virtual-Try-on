@@ -1,12 +1,17 @@
 import type { Report } from "./report";
 
-export function dailyCsv(report: Report, collection: string, campaign: string) {
+export function dailyCsv(
+  report: Report | import("./postgres").SalesReport,
+  collection: string,
+  campaign: string,
+) {
+  const live = "source" in report;
   const rows = [
     [
       "Ngày",
       "Bộ sưu tập",
       "Chiến dịch",
-      "Doanh thu thuần (VND)",
+      live ? "Doanh thu (VND)" : "Doanh thu thuần (VND)",
       "Đơn đã thanh toán",
       "Lần thanh toán",
       "Lỗi thanh toán",
@@ -16,13 +21,13 @@ export function dailyCsv(report: Report, collection: string, campaign: string) {
     ...report.timeline.map((p) => [
       p.day,
       collection || "Tất cả",
-      campaign || "Tất cả",
+      live ? "" : campaign || "Tất cả",
       p.revenue,
       p.paid,
       p.attempts,
       p.attempts - p.paid,
-      p.logins,
-      "Mô phỏng",
+      live ? "" : p.logins,
+      live ? "Cửa hàng" : "Mô phỏng",
     ]),
   ];
   return (
@@ -33,7 +38,12 @@ export function dailyCsv(report: Report, collection: string, campaign: string) {
           .map((cell) =>
             typeof cell === "number"
               ? cell
-              : '"' + cell.replaceAll('"', '""') + '"',
+              : '"' +
+                (/^[=+@\s-]/.test(cell) ? "'" + cell : cell).replaceAll(
+                  '"',
+                  '""',
+                ) +
+                '"',
           )
           .join(","),
       )

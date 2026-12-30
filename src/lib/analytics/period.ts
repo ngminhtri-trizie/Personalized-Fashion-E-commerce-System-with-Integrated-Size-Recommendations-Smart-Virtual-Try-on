@@ -9,11 +9,12 @@ export function monthPeriod(month: string): Period {
   };
 }
 export const bounds = monthPeriod("");
-export function validPeriod({ from, to }: Period) {
+export function validPeriod({ from, to }: Period, limits = bounds) {
   return (
-    from >= bounds.from &&
+    from >= limits.from &&
     from <= to &&
-    to <= bounds.to &&
+    to <= limits.to &&
+    Date.parse(to) - Date.parse(from) < 366 * 86400000 &&
     [from, to].every(
       (day) =>
         /^\d{4}-\d{2}-\d{2}$/.test(day) &&

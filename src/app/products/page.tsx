@@ -1,39 +1,69 @@
-import { Suspense } from "react";
+import Link from "next/link";
 import { connection } from "next/server";
+import { Suspense } from "react";
+import { ProductCard, Storefront } from "@/components/fashion-storefront";
 import { listProducts } from "@/lib/catalog";
 
-const formatPrice = new Intl.NumberFormat("vi-VN", {
-  style: "currency",
-  currency: "VND",
-});
+type Filters = Promise<{ q?: string | string[]; sort?: string | string[] }>;
 
-async function ProductList() {
+async function Catalog({ searchParams }: { searchParams: Filters }) {
   await connection();
-  const products = await listProducts();
+  const params = await searchParams;
+  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const sort = typeof params.sort === "string" ? params.sort : "";
+  const products = (await listProducts()).filter((product) =>
+    product.name.toLocaleLowerCase("vi").includes(query.toLocaleLowerCase("vi")),
+  );
 
-  if (products.length === 0) {
-    return <p>Hiện chưa có sản phẩm.</p>;
-  }
+  if (sort === "price-asc") products.sort((a, b) => a.priceVnd - b.priceVnd);
+  if (sort === "price-desc") products.sort((a, b) => b.priceVnd - a.priceVnd);
 
   return (
-    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {products.map((product) => (
-        <li key={product.id} className="rounded-lg border p-5">
-          <h2 className="text-lg font-semibold">{product.name}</h2>
-          <p className="mt-2">{formatPrice.format(product.priceVnd)}</p>
-        </li>
-      ))}
-    </ul>
+    <>
+      <form method="get" action="/products#tim-san-pham" className="ff-filters" id="tim-san-pham">
+        <label>
+          Tên sản phẩm
+          <input name="q" type="search" defaultValue={query} placeholder="Ví dụ áo sơ mi" />
+        </label>
+        <label>
+          Sắp xếp
+          <select name="sort" defaultValue={sort}>
+            <option value="">Mặc định</option>
+            <option value="price-asc">Giá từ thấp đến cao</option>
+            <option value="price-desc">Giá từ cao đến thấp</option>
+          </select>
+        </label>
+        <button type="submit" className="ff-button">Áp dụng</button>
+      </form>
+      <p className="ff-results">{products.length} sản phẩm</p>
+      {products.length ? (
+        <div className="ff-grid">
+          {products.map((product) => <ProductCard key={product.id} product={product} />)}
+        </div>
+      ) : (
+        <div className="ff-empty">
+          <p>Không tìm thấy sản phẩm phù hợp.</p>
+          <Link className="ff-text-link" href="/products">Xem toàn bộ danh mục</Link>
+        </div>
+      )}
+    </>
   );
 }
 
-export default function ProductsPage() {
+export default function ProductsPage({ searchParams }: { searchParams: Filters }) {
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-6 py-12">
-      <h1 className="text-3xl font-semibold">Sản phẩm Fashion Fit</h1>
-      <Suspense fallback={<p>Đang tải sản phẩm…</p>}>
-        <ProductList />
-      </Suspense>
-    </main>
+    <Storefront active="products">
+      <div className="ff-catalog-heading">
+        <div className="ff-container">
+          <p className="ff-kicker">Fashion Fit</p>
+          <h1>Danh mục sản phẩm</h1>
+        </div>
+      </div>
+      <section aria-label="Tìm và xem sản phẩm" className="ff-container ff-section">
+        <Suspense fallback={<p>Đang tải danh mục…</p>}>
+          <Catalog searchParams={searchParams} />
+        </Suspense>
+      </section>
+    </Storefront>
   );
 }

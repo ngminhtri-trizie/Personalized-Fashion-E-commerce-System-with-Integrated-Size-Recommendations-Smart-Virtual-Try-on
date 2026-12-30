@@ -6,7 +6,7 @@ export function Members({
   group,
   close,
 }: {
-  report: Report;
+  report: Pick<Report, "members">;
   group: string;
   close: () => void;
 }) {
@@ -24,8 +24,8 @@ export function Members({
         <button onClick={() => ref.current?.close()}>Đóng ×</button>
       </div>
       <p>
-        Sắp xếp theo chi tiêu ròng giảm dần. Số ngày tính từ lần mua gần nhất
-        đến cuối kỳ.
+        Sắp xếp theo chi tiêu giảm dần. Số ngày tính từ lần mua gần nhất đến
+        cuối kỳ.
       </p>
       <div className="members">
         <table>
@@ -34,7 +34,7 @@ export function Members({
               <th>Mã khách</th>
               <th>R · Ngày</th>
               <th>F · Đơn</th>
-              <th>M · Chi ròng (₫)</th>
+              <th>M · Chi tiêu (₫)</th>
             </tr>
           </thead>
           <tbody>

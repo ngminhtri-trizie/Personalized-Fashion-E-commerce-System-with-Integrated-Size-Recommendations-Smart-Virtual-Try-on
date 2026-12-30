@@ -29,20 +29,7 @@ export function summarize(
   );
   const rows = scope.filter((v) => !campaign || v.campaign === campaign);
   const asOf = Date.parse(to);
-  const timeline = new Map<
-    string,
-    {
-      day: string;
-      revenue: number;
-      paid: number;
-      attempts: number;
-      logins: number;
-    }
-  >();
-  for (let date = Date.parse(from); date <= asOf; date += 86400000) {
-    const day = new Date(date).toISOString().slice(0, 10);
-    timeline.set(day, { day, revenue: 0, paid: 0, attempts: 0, logins: 0 });
-  }
+  const timeline = emptyTimeline({ from, to });
   for (const day of failures) {
     const point = timeline.get(day);
     if (point) point.logins++;
@@ -112,21 +99,7 @@ export function summarize(
     cell.delivered += v.delivered;
     if (v.returned) cell.returns.push({ order: v.order, reason: v.reason });
   }
-  const segments = ["VIP", "Trung thành", "Mới mua", "Có nguy cơ rời đi"].map(
-    (name) => ({ name, value: 0 }),
-  );
-  const members = Array.from(customers, ([id, { r, f, m }]) => {
-    const segment =
-      segments[r > 45 ? 3 : f >= 3 && m >= 1500000 ? 0 : f >= 2 ? 1 : 2];
-    segment.value++;
-    return {
-      id: "KH-" + String(id + 1).padStart(3, "0"),
-      r,
-      f,
-      m,
-      group: segment.name,
-    };
-  }).sort((a, b) => b.m - a.m);
+  const { members, segments } = classify(customers);
   return {
     visits: rows.length,
     revenue,
@@ -146,3 +119,42 @@ export function summarize(
   };
 }
 export type Report = ReturnType<typeof summarize>;
+
+export function classify(
+  customers: Map<number, { r: number; f: number; m: number }>,
+) {
+  const segments = ["VIP", "Trung thành", "Mới mua", "Có nguy cơ rời đi"].map(
+    (name) => ({ name, value: 0 }),
+  );
+  const members = Array.from(customers, ([id, { r, f, m }]) => {
+    const segment =
+      segments[r > 45 ? 3 : f >= 3 && m >= 1500000 ? 0 : f >= 2 ? 1 : 2];
+    segment.value++;
+    return {
+      id: "KH-" + String(id + 1).padStart(3, "0"),
+      r,
+      f,
+      m,
+      group: segment.name,
+    };
+  }).sort((a, b) => b.m - a.m);
+  return { members, segments };
+}
+export function emptyTimeline({ from, to }: Period) {
+  const asOf = Date.parse(to);
+  const timeline = new Map<
+    string,
+    {
+      day: string;
+      revenue: number;
+      paid: number;
+      attempts: number;
+      logins: number;
+    }
+  >();
+  for (let date = Date.parse(from); date <= asOf; date += 86400000) {
+    const day = new Date(date).toISOString().slice(0, 10);
+    timeline.set(day, { day, revenue: 0, paid: 0, attempts: 0, logins: 0 });
+  }
+  return timeline;
+}

@@ -18,7 +18,7 @@ echarts.use([
   LegendComponent,
   SVGRenderer,
 ]);
-const palette = ["#126b5a", "#76bca6", "#efaa64", "#a79bcc"];
+const palette = ["#515e3e", "#99aa7e", "#efaa64", "#a79bcc"];
 const opts = { renderer: "svg" } as const;
 export default function Charts({
   report,
@@ -26,12 +26,13 @@ export default function Charts({
   orders = false,
   onSegment,
 }: {
-  report: Report;
+  report: Report | import("@/lib/analytics/postgres").SalesReport;
   kind: "sales" | "rfm" | "security";
   orders?: boolean;
   onSegment?: (name: string) => void;
 }) {
   const { timeline, segments } = report;
+  const live = "source" in report;
   const security = kind === "security";
   const axis = {
     type: "value",
@@ -76,9 +77,9 @@ export default function Charts({
     series: security
       ? [
           {
-            name: "Đăng nhập lỗi",
+            name: live ? "Giao dịch thất bại" : "Đăng nhập lỗi",
             type: "bar",
-            data: timeline.map((p) => p.logins),
+            data: timeline.map((p) => (live ? p.attempts - p.paid : p.logins)),
             itemStyle: { color: "#8fc7b9" },
             barMaxWidth: 16,
           },
@@ -86,7 +87,7 @@ export default function Charts({
             name: "Thanh toán lỗi",
             type: "line",
             yAxisIndex: 1,
-            connectNulls: true,
+            connectNulls: false,
             itemStyle: { color: "#ce682a" },
             tooltip: { valueFormatter: (n: number) => n + "%" },
             data: timeline.map((p) =>
@@ -98,7 +99,11 @@ export default function Charts({
         ]
       : [
           {
-            name: orders ? "Đơn đã thanh toán" : "Doanh thu thuần",
+            name: orders
+              ? "Đơn đã thanh toán"
+              : live
+                ? "Doanh thu"
+                : "Doanh thu thuần",
             type: "line",
             smooth: 0.22,
             showSymbol: timeline.length === 1,
@@ -109,8 +114,8 @@ export default function Charts({
             },
             areaStyle: {
               color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: "#65c6a0a6" },
-                { offset: 1, color: "#65c6a006" },
+                { offset: 0, color: "#9ba678a6" },
+                { offset: 1, color: "#9ba67806" },
               ]),
             },
             data: timeline.map((p) => (orders ? p.paid : p.revenue)),
