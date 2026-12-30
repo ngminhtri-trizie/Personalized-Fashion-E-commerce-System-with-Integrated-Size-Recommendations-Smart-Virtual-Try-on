@@ -26,8 +26,8 @@ export default function Charts({
   orders = false,
   onSegment,
 }: {
-  report: SalesReport;
-  kind: "sales" | "rfm" | "security";
+  report: SalesReport & { logins?: number[] | null };
+  kind: "sales" | "rfm" | "security" | "logins";
   orders?: boolean;
   onSegment?: (name: string) => void;
 }) {
@@ -50,73 +50,86 @@ export default function Charts({
     tooltip: { trigger: "axis", confine: true },
     xAxis: {
       type: "category",
-      boundaryGap: security,
+      boundaryGap: security || kind === "logins",
       data: timeline.map((p) => p.day.slice(5).split("-").reverse().join("/")),
       axisLine: { show: false },
       axisTick: { show: false },
       axisLabel: { color: "#687778", hideOverlap: true, margin: 14 },
     },
-    yAxis: security
-      ? [
-          { ...axis, minInterval: 1 },
-          {
-            ...axis,
-            max: 100,
-            axisLabel: { formatter: "{value}%" },
-            splitLine: { show: false },
-          },
-        ]
-      : {
-          ...axis,
-          axisLabel: {
-            color: "#687778",
-            formatter: (v: number) => (orders || !v ? v : v / 1e6 + " tr"),
-          },
-        },
+    yAxis:
+      kind === "logins"
+        ? { ...axis, minInterval: 1 }
+        : security
+          ? [
+              { ...axis, minInterval: 1 },
+              {
+                ...axis,
+                max: 100,
+                axisLabel: { formatter: "{value}%" },
+                splitLine: { show: false },
+              },
+            ]
+          : {
+              ...axis,
+              axisLabel: {
+                color: "#687778",
+                formatter: (v: number) => (orders || !v ? v : v / 1e6 + " tr"),
+              },
+            },
     legend: { show: security, top: 0 },
-    series: security
-      ? [
-          {
-            name: "Giao dịch thất bại",
-            type: "bar",
-            data: timeline.map((p) => p.attempts - p.paid),
-            itemStyle: { color: "#8fc7b9" },
-            barMaxWidth: 16,
-          },
-          {
-            name: "Thanh toán lỗi",
-            type: "line",
-            yAxisIndex: 1,
-            connectNulls: false,
-            itemStyle: { color: "#ce682a" },
-            tooltip: { valueFormatter: (n: number) => n + "%" },
-            data: timeline.map((p) =>
-              p.attempts
-                ? Math.round(1000 * (1 - p.paid / p.attempts)) / 10
-                : null,
-            ),
-          },
-        ]
-      : [
-          {
-            name: orders ? "Đơn đã thanh toán" : "Doanh thu",
-            type: "line",
-            smooth: 0.22,
-            showSymbol: timeline.length === 1,
-            lineStyle: { width: 2.5 },
-            tooltip: {
-              valueFormatter: (n: number) =>
-                n.toLocaleString("vi-VN") + (orders ? " đơn" : " ₫"),
+    series:
+      kind === "logins"
+        ? [
+            {
+              name: "Đăng nhập thất bại",
+              type: "bar",
+              data: report.logins,
+              barMaxWidth: 20,
             },
-            areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                { offset: 0, color: "#9ba678a6" },
-                { offset: 1, color: "#9ba67806" },
-              ]),
-            },
-            data: timeline.map((p) => (orders ? p.paid : p.revenue)),
-          },
-        ],
+          ]
+        : security
+          ? [
+              {
+                name: "Giao dịch thất bại",
+                type: "bar",
+                data: timeline.map((p) => p.attempts - p.paid),
+                itemStyle: { color: "#8fc7b9" },
+                barMaxWidth: 16,
+              },
+              {
+                name: "Thanh toán lỗi",
+                type: "line",
+                yAxisIndex: 1,
+                connectNulls: false,
+                itemStyle: { color: "#ce682a" },
+                tooltip: { valueFormatter: (n: number) => n + "%" },
+                data: timeline.map((p) =>
+                  p.attempts
+                    ? Math.round(1000 * (1 - p.paid / p.attempts)) / 10
+                    : null,
+                ),
+              },
+            ]
+          : [
+              {
+                name: orders ? "Đơn đã thanh toán" : "Doanh thu",
+                type: "line",
+                smooth: 0.22,
+                showSymbol: timeline.length === 1,
+                lineStyle: { width: 2.5 },
+                tooltip: {
+                  valueFormatter: (n: number) =>
+                    n.toLocaleString("vi-VN") + (orders ? " đơn" : " ₫"),
+                },
+                areaStyle: {
+                  color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                    { offset: 0, color: "#9ba678a6" },
+                    { offset: 1, color: "#9ba67806" },
+                  ]),
+                },
+                data: timeline.map((p) => (orders ? p.paid : p.revenue)),
+              },
+            ],
   };
   const donut = {
     tooltip: {

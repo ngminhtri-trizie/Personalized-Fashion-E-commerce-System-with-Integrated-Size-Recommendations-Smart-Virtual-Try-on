@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { validPeriod } from "@/lib/analytics/period";
 import { dailyCsv } from "@/lib/analytics/csv";
-import type { SalesReport } from "@/lib/analytics/postgres";
+import type { DashboardReport as SalesReport } from "@/lib/analytics/insights";
 import { Members } from "./Members";
 
 const Charts = dynamic(() => import("./Charts"), { ssr: false });
@@ -100,7 +100,97 @@ function Empty() {
   );
 }
 
-function Panels({ r }: { r?: SalesReport }) {
+function Heatmap({ cells }: { cells: SalesReport["cells"] }) {
+  const [selected, select] = useState<SalesReport["cells"][number]>();
+  const sizes = [...new Set(cells.map((c) => c.size))];
+  const products = new Map(cells.map((c) => [c.id, c.name]));
+  const index = new Map(cells.map((c) => [c.id + "-" + c.size, c]));
+  return (
+    <>
+      <small>
+        Số lượng đổi trả đã duyệt trên số lượng đã giao. Chọn một ô để xem chi
+        tiết.
+      </small>
+      <div className="matrix">
+        <table>
+          <thead>
+            <tr>
+              <th>Sản phẩm</th>
+              {sizes.map((s) => (
+                <th key={s}>{s}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {Array.from(products, ([id, name]) => (
+              <tr key={id}>
+                <th>{name}</th>
+                {sizes.map((size) => {
+                  const c = index.get(id + "-" + size);
+                  if (!c) return <td key={size}>—</td>;
+                  const label =
+                    name +
+                    " · " +
+                    size +
+                    " · " +
+                    c.returned +
+                    "/" +
+                    c.delivered +
+                    " (" +
+                    pct(c.returned, c.delivered) +
+                    ")";
+                  return (
+                    <td key={size}>
+                      <button
+                        style={{
+                          backgroundColor:
+                            "rgba(235,130,55," +
+                            (0.06 + (0.65 * c.returned) / c.delivered) +
+                            ")",
+                        }}
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={selected === c}
+                        onClick={() => select(c)}
+                      >
+                        {pct(c.returned, c.delivered)}
+                      </button>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {selected && (
+        <div className="matrix">
+          <strong>
+            {selected.name} · Size {selected.size} · {selected.returned}/
+            {selected.delivered}
+          </strong>
+          <ul>
+            {selected.details.map((d, i) => (
+              <li key={i}>
+                Đơn #{d.order_id} · Biến thể #{d.variant_id} · {d.quantity} sản
+                phẩm · {d.reason} · Hoàn {num(d.refund_vnd)} ₫
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+function Panels({
+  r,
+  campaign,
+  choose,
+}: {
+  r?: SalesReport;
+  campaign: string;
+  choose: (key: string) => void;
+}) {
   const [orders, setOrders] = useState(false);
   return (
     <div className="panels">
@@ -158,17 +248,101 @@ function Panels({ r }: { r?: SalesReport }) {
         <h2>Phân khúc khách hàng</h2>
         {r?.members.length ? <Segments r={r} /> : <Empty />}
       </section>
-      {[
-        "Phễu chuyển đổi",
-        "Đổi trả theo kích cỡ",
-        "Hiệu quả chiến dịch",
-        "Đăng nhập thất bại",
-      ].map((title) => (
-        <section className="panel" key={title}>
-          <h2>{title}</h2>
+
+      <section className="panel">
+        <h2>Phễu chuyển đổi</h2>
+        {r?.funnel ? (
+          <>
+            <small>Tỷ lệ tính trên số phiên xem sản phẩm trong kỳ.</small>
+            {r.funnel.counts.map((n, i) => {
+              const total = r.funnel!.counts[0];
+              const rate = total ? pct(n, total) : "—";
+              return (
+                <div
+                  key={i}
+                  className="step"
+                  title={num(n) + " phiên · " + rate}
+                >
+                  <div className="row">
+                    <span>
+                      {
+                        [
+                          "Xem sản phẩm",
+                          "Thử đồ",
+                          "Thêm giỏ sau thử đồ",
+                          "Thanh toán sau thử đồ",
+                        ][i]
+                      }
+                    </span>
+                    <b>
+                      {num(n)} · {rate}
+                    </b>
+                  </div>
+                  <div className="track">
+                    <div
+                      style={{ width: (total ? (100 * n) / total : 0) + "%" }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+            <b>Mua trực tiếp không thử đồ · {num(r.funnel.direct)} phiên</b>
+          </>
+        ) : (
           <Empty />
-        </section>
-      ))}
+        )}
+      </section>
+      <section className="panel">
+        <h2>Đổi trả theo kích cỡ</h2>
+        {r?.cells.length ? <Heatmap cells={r.cells} /> : <Empty />}
+      </section>
+      <section className="panel">
+        <h2>Hiệu quả chiến dịch</h2>
+        {r?.channels.length ? (
+          <>
+            <small>
+              So sánh tất cả chiến dịch theo ngày bắt đầu phiên và ngày thanh
+              toán. Chọn một dòng để lọc báo cáo.
+            </small>
+            <div className="matrix">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Nguồn · Chiến dịch</th>
+                    <th>Phiên</th>
+                    <th>Đơn đã trả tiền</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {r.channels.map((c) => (
+                    <tr key={c.key}>
+                      <th>
+                        <button
+                          aria-pressed={campaign === c.key}
+                          onClick={() =>
+                            choose(campaign === c.key ? "" : c.key)
+                          }
+                        >
+                          {c.label}
+                        </button>
+                      </th>
+                      <td>{r.visitsAvailable ? num(c.visits) : "—"}</td>
+                      <td>{num(c.paid)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : (
+          <Empty />
+        )}
+      </section>
+      <section className="panel">
+        <h2>Đăng nhập thất bại</h2>
+        <small>Toàn hệ thống, chỉ lọc theo ngày.</small>
+        {r?.logins ? <Charts kind="logins" report={r} /> : <Empty />}
+      </section>
     </div>
   );
 }
@@ -177,24 +351,27 @@ type Result = { query: string; data?: SalesReport; error?: string };
 export default function Dashboard({
   today,
   collections,
+  preview = false,
   unavailable = false,
 }: {
   today: string;
   collections: string[];
+  preview?: boolean;
   unavailable?: boolean;
 }) {
   const initial = {
-    from: new Date(Date.parse(today) - 29 * 86400000)
+    from: new Date(Date.parse(today) - (preview ? 122 : 29) * 86400000)
       .toISOString()
       .slice(0, 10),
     to: today,
   };
   const [range, setRange] = useState(initial);
   const [collection, setCollection] = useState("");
+  const [campaign, setCampaign] = useState("");
   const [result, setResult] = useState<Result>();
   const limits = { from: "2000-01-01", to: today };
   const query = validPeriod(range, limits)
-    ? new URLSearchParams({ ...range, collection }).toString()
+    ? new URLSearchParams({ ...range, collection, campaign }).toString()
     : "";
   useEffect(() => {
     if (unavailable || !query) return;
@@ -255,7 +432,9 @@ export default function Dashboard({
               ? "Chưa kết nối"
               : current?.error
                 ? "Lỗi tải dữ liệu"
-                : "Dữ liệu cửa hàng"}
+                : preview
+                  ? "Thử nghiệm · Có dữ liệu mô phỏng"
+                  : "Dữ liệu cửa hàng"}
           </span>
         </div>
       </header>
@@ -265,10 +444,22 @@ export default function Dashboard({
           {r?.attempts ? (
             <a
               className="export"
-              download={"fashion-fit-" + range.from + "_" + range.to + ".csv"}
+              download={
+                (preview ? "fashion-fit-thu-nghiem-" : "fashion-fit-") +
+                range.from +
+                "_" +
+                range.to +
+                ".csv"
+              }
               href={
                 "data:text/csv;charset=utf-8," +
-                encodeURIComponent(dailyCsv(r, collection))
+                encodeURIComponent(
+                  dailyCsv(
+                    r,
+                    collection,
+                    r.channels.find((c) => c.key === campaign)?.label,
+                  ),
+                )
               }
             >
               ↓ Xuất CSV theo ngày
@@ -285,7 +476,10 @@ export default function Dashboard({
                 disabled={unavailable}
                 min={limits.from}
                 max={today}
-                onChange={(e) => setRange({ ...range, [key]: e.target.value })}
+                onChange={(e) => {
+                  setCampaign("");
+                  setRange({ ...range, [key]: e.target.value });
+                }}
               />
             </label>
           ))}
@@ -294,7 +488,10 @@ export default function Dashboard({
             <select
               value={collection}
               disabled={unavailable}
-              onChange={(e) => setCollection(e.target.value)}
+              onChange={(e) => {
+                setCampaign("");
+                setCollection(e.target.value);
+              }}
             >
               <option value="">Mọi bộ sưu tập</option>
               {collections.map((c) => (
@@ -302,9 +499,25 @@ export default function Dashboard({
               ))}
             </select>
           </label>
+          <label>
+            Chiến dịch
+            <select
+              value={campaign}
+              disabled={!r?.channels.length && !campaign}
+              onChange={(e) => setCampaign(e.target.value)}
+            >
+              <option value="">Tất cả chiến dịch</option>
+              {(r ?? result?.data)?.channels.map((c) => (
+                <option key={c.key} value={c.key}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             disabled={unavailable}
             onClick={() => {
+              setCampaign("");
               setRange(initial);
               setCollection("");
             }}
@@ -321,7 +534,15 @@ export default function Dashboard({
           </div>
         )}
         <Stats r={r} />
-        <Panels key={query} r={r} />
+        {r && (
+          <p className="notice">
+            Doanh thu và chi tiêu RFM{" "}
+            {r.refunds
+              ? "đã trừ tiền hoàn được duyệt theo kỳ thanh toán."
+              : "chưa trừ hoàn tiền vì chưa có nguồn đổi trả."}
+          </p>
+        )}
+        <Panels key={query} r={r} campaign={campaign} choose={setCampaign} />
       </div>
     </main>
   );

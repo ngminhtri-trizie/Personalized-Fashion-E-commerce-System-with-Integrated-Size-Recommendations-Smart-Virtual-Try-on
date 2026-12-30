@@ -18,13 +18,17 @@ export async function GET(request: Request) {
   const period = { from: params.get("from") ?? "", to: params.get("to") ?? "" };
   if (
     !validPeriod(period, { from: "2000-01-01", to: todayInVietnam() }) ||
-    params.get("campaign") ||
+    (params.get("campaign")?.length ?? 0) > 2048 ||
     params.get("month")
   ) {
     return Response.json({ error: "Bộ lọc không hợp lệ" }, { status: 400 });
   }
   try {
-    const report = await getReport(period, params.get("collection") ?? "");
+    const report = await getReport(
+      period,
+      params.get("collection") ?? "",
+      params.get("campaign") ?? "",
+    );
     return Response.json(report, {
       headers: { "Cache-Control": "private, no-store" },
     });

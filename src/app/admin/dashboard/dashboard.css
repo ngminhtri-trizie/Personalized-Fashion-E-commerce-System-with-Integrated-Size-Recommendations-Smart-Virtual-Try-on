@@ -388,3 +388,43 @@
     font-size: 13px;
   }
 }
+.ff .matrix {
+  overflow: auto;
+  max-height: 320px;
+  margin-top: 14px;
+}
+.ff .matrix table {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  border-spacing: 4px;
+  border-collapse: separate;
+}
+.ff .matrix th,
+.ff .matrix td {
+  padding: 4px;
+}
+.ff .matrix button {
+  padding: 6px;
+  border-radius: 6px;
+  color: var(--green);
+  text-decoration: underline;
+}
+.ff .matrix button[aria-pressed="true"] {
+  outline: 2px solid var(--green);
+}
+.ff .matrix td button {
+  width: 100%;
+}
+.ff .panel small {
+  display: block;
+  color: var(--muted);
+  margin-top: 10px;
+}
+.ff .toolbar select {
+  max-width: 270px;
+}
+.ff .matrix li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line);
+}

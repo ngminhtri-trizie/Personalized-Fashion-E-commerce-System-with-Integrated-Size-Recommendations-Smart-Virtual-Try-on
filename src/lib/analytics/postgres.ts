@@ -2,13 +2,18 @@ import type { Period } from "./period";
 import { classify, emptyTimeline } from "./report";
 
 // One row per payment. Filter item revenue before grouping to avoid counting multi-line orders twice.
-export const paymentSql = `
+export function paymentQuery(tracking: boolean) {
+  return `
+
  SELECT to_char(p.updated_at AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') AS day,
+ p.order_id, extract(epoch from p.updated_at)::float8 as paid_at,
+ ${tracking ? "o.visit_id::text, t.utm_source, t.utm_campaign," : ""}
  p.status, o.user_id, o.fulfillment_status,
  CASE WHEN $3='' THEN p.amount_vnd ELSE sum(i.unit_price_vnd::bigint*i.quantity) END AS amount,
  sum(i.quantity) AS units
  FROM public.payments p
  JOIN public.orders o ON o.id=p.order_id
+ ${tracking ? "LEFT JOIN public.visits t ON t.visit_id=o.visit_id" : ""}
  JOIN public.order_items i ON i.order_id=o.id
  JOIN public.product_variants v ON v.id=i.variant_id
  JOIN public.products product ON product.id=v.product_id
@@ -16,9 +21,10 @@ export const paymentSql = `
  AND p.updated_at < (($2::date+1)::timestamp AT TIME ZONE 'Asia/Ho_Chi_Minh')
  AND (p.status='failed' OR (p.status='paid' AND o.status='paid'))
  AND ($3='' OR product.collection=$3)
- GROUP BY p.order_id,o.id
+ GROUP BY p.order_id,o.id ${tracking ? ",t.utm_source,t.utm_campaign" : ""}
  ORDER BY p.updated_at,p.order_id`;
-
+}
+export const paymentSql = paymentQuery(false);
 export type Payment = {
   day: string;
   status: "paid" | "failed";

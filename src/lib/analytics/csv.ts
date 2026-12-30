@@ -1,5 +1,9 @@
 import type { SalesReport } from "./postgres";
-export function dailyCsv(report: SalesReport, collection: string) {
+export function dailyCsv(
+  report: SalesReport,
+  collection: string,
+  campaign?: string,
+) {
   const rows = [
     [
       "Ngày",
@@ -8,6 +12,7 @@ export function dailyCsv(report: SalesReport, collection: string) {
       "Đơn đã thanh toán",
       "Giao dịch có kết quả",
       "Thanh toán lỗi",
+      "Chiến dịch",
     ],
     ...report.timeline.map((p) => [
       p.day,
@@ -16,6 +21,7 @@ export function dailyCsv(report: SalesReport, collection: string) {
       p.paid,
       p.attempts,
       p.attempts - p.paid,
+      campaign || "Tất cả",
     ]),
   ];
   return (

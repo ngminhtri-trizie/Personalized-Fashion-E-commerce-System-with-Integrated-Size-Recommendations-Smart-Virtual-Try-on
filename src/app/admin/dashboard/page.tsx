@@ -30,7 +30,13 @@ async function ReportPage() {
   } catch {
     return <Dashboard today={today} collections={[]} unavailable />;
   }
-  return <Dashboard today={today} collections={collections} />;
+  return (
+    <Dashboard
+      today={today}
+      collections={collections}
+      preview={process.env.ANALYTICS_PREVIEW === "1"}
+    />
+  );
 }
 export default function Page() {
   return (
