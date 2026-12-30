@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "analytics:seed": "node --import tsx scripts/analytics/load.ts",
-    "test:analytics": "node --import tsx --test src/lib/analytics/*.test.ts scripts/analytics/*.test.ts"
+    "test:analytics": "node --import tsx --test src/lib/analytics/*.test.ts scripts/analytics/*.test.ts",
+    "analytics:preview": "node --import tsx scripts/analytics/preview.ts"
   },
   "dependencies": {
     "better-auth": "^1.7.32",
@@ -21,8 +22,9 @@
     "vnpay": "2.5.2"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "4.3.3",
     "@electric-sql/pglite": "^0.6.4",
+    "@electric-sql/pglite-socket": "^0.3.5",
+    "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
