@@ -6,12 +6,14 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "analytics:seed": "node --import tsx scripts/analytics/load.ts",
+    "test:analytics": "node --import tsx --test src/lib/analytics/*.test.ts scripts/analytics/*.test.ts"
   },
   "dependencies": {
+    "better-auth": "^1.7.32",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.1.0",
-    "better-auth": "^1.7.32",
     "next": "16.5.3",
     "pg": "^8.23.1",
     "react": "19.3.1",
@@ -19,6 +21,7 @@
     "vnpay": "2.5.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
     "@faker-js/faker": "^10.6.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

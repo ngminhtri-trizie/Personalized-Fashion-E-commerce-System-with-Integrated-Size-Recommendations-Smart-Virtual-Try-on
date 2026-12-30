@@ -14,7 +14,8 @@ async function ReportPage() {
   if (access === 401) redirect("/login");
   if (access === 403) redirect("/products");
   if (access === 503) return <p>Chưa cấu hình nguồn dữ liệu cho báo cáo.</p>;
-  if (access === "mock") return <Dashboard />;
+  if (access !== "postgres")
+    return <Dashboard databaseDemo={access === "demo"} />;
   const { db } = await import("@/lib/db");
   const { rows } = await db.query<{ collection: string }>(
     "SELECT DISTINCT collection FROM public.products ORDER BY collection",

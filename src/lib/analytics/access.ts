@@ -2,7 +2,8 @@ export async function analyticsAccess(headers: Headers) {
   const source =
     process.env.ANALYTICS_DATA_SOURCE ??
     (process.env.DATABASE_URL ? "postgres" : "mock");
-  if (source !== "mock" && source !== "postgres") return 503;
+  if (source !== "demo" && source !== "mock" && source !== "postgres")
+    return 503;
   if (!process.env.DATABASE_URL) {
     return source === "mock" && process.env.NODE_ENV === "development"
       ? "mock"

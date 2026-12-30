@@ -1,6 +1,6 @@
 # Báo cáo kinh doanh Fashion Fit
 
-Truy cập `/admin/dashboard` hoặc chọn **Thống kê** trong trang quản trị đơn hàng và sản phẩm. Chạy kiểm thử bằng `node --import tsx --test src/lib/analytics/*.test.ts`.
+Truy cập `/admin/dashboard` hoặc chọn **Thống kê** trong trang quản trị đơn hàng và sản phẩm. Chạy kiểm thử bằng `npm run test:analytics`.
 
 ## Dữ liệu cửa hàng
 
@@ -31,3 +31,20 @@ Dữ liệu sinh trong bộ nhớ theo hạt giống cố định, từ tháng 9
 1. Mở toàn kỳ, chọn VIP trong biểu đồ hoặc danh sách. Hộp thoại hiển thị 34 khách theo chi tiêu giảm dần. Mỗi dòng có mã mô phỏng, số ngày từ lần mua cuối, số đơn và số tiền chi ròng.
 2. Chọn Khoảng ngày từ 31/10/2025 đến 01/11/2025. API nhận `from=2025-10-31&to=2025-11-01` thay cho `month`, tính cả hai ngày. Khoảng đảo ngược hoặc ngày không tồn tại trả HTTP 400.
 3. Chọn Xuất CSV theo ngày. Tệp UTF-8 có dòng tiêu đề và hai dòng ngày, bao gồm cả ngày không có đơn. Cộng cột doanh thu và số đơn để so với thẻ tổng quan. Lỗi đăng nhập áp dụng toàn hệ thống trong kỳ.
+
+## Nạp bộ mô phỏng vào PostgreSQL thử nghiệm
+
+Chạy từ thư mục gốc với Node 22 và các thư viện trong lockfile. Có ba lựa chọn cho `ANALYTICS_DATA_SOURCE`.
+
+| Giá trị | Nguồn báo cáo | Điều kiện |
+|---|---|---|
+| `mock` | TypeScript sinh dữ liệu trong bộ nhớ | Dùng được khi phát triển mà chưa có CSDL |
+| `demo` | PostgreSQL, schema `analytics_demo` | Đã nạp mẫu và có tài khoản quản trị của website |
+| `postgres` | PostgreSQL, schema `public` | Cấu hình CSDL cửa hàng và tài khoản quản trị |
+
+1. Kiểm chứng bằng `npm run test:analytics`. Bộ kiểm thử tự tạo PostgreSQL trong bộ nhớ và không dùng thông tin kết nối bên ngoài.
+2. Để lưu dữ liệu, đặt biến môi trường shell `ANALYTICS_SEED_URL` trỏ tới CSDL thử nghiệm có quyền tạo schema rồi chạy `npm run analytics:seed`. Lệnh không tự đọc tệp .env.local. Script không dùng ngầm DATABASE_URL và không thực hiện thao tác xóa. Nếu schema đã tồn tại, lệnh giữ nguyên dữ liệu. Lần tạo đầu chạy trong một giao dịch.
+3. Cấu hình website dùng `DATABASE_URL` trỏ cùng CSDL thử nghiệm, đặt `ANALYTICS_DATA_SOURCE=demo` và khởi động lại. Tài khoản đăng nhập vẫn thuộc `public`, cần năm migration gốc và tài khoản admin đã có. Các khách mô phỏng không có thông tin đăng nhập.
+4. Mở Dashboard và kiểm tra nhãn “Mô phỏng · PostgreSQL”. Lọc tháng 10/2025 và Basic để đối chiếu số liệu. Không trộn số liệu schema mô phỏng với giao dịch của cửa hàng.
+
+Hai truy vấn đối chiếu trong `db/analytics/funnel.sql` và `db/analytics/returns.sql` nhận lần lượt bốn tham số gồm ngày đầu, ngày cuối, bộ sưu tập và chiến dịch. Dùng chuỗi rỗng để chọn tất cả bộ sưu tập hoặc chiến dịch. Xem [bản nháp chương 6](chuong-6.md) để biết phạm vi và giả định.
