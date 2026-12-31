@@ -2,9 +2,8 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { VirtualTryOn } from "@/components/virtual-try-on";
+import { ProductPurchasePanel } from "@/components/product-purchase-panel";
 import { ProductPhoto, Storefront } from "@/components/fashion-storefront";
-import { VariantPicker } from "@/features/cart/variant-picker";
 import { SizeFitForm } from "@/features/size-fit/size-fit-form";
 import { ProductViewTracker } from "@/features/marketing/product-view-tracker";
 import { formatFashionPrice, readFashionProduct } from "@/lib/fashion-storefront";
@@ -50,9 +49,12 @@ async function ProductDetail({ params }: { params: Params }) {
             .map((variant) => variant.size)}
         />
 
-        <VariantPicker variants={product.variants} />
-
-        <VirtualTryOn />
+        <ProductPurchasePanel
+          key={product.id}
+          productId={product.id}
+          productSlug={product.slug}
+          variants={product.variants}
+        />
 
         {product.sizes.length > 0 && (
           <details className="ff-size-table">

@@ -5,7 +5,7 @@ import { useState } from "react";
 import { addCartItem } from "./cart-storage";
 import { trackEvent } from "@/features/marketing/track-event";
 
-type Variant = {
+export type Variant = {
   id: number;
   color: string;
   size: string;
@@ -14,11 +14,14 @@ type Variant = {
 
 export function VariantPicker({
   variants,
+  onVariantChange,
 }: {
   variants: Variant[];
+  onVariantChange?: (variantId: number) => void;
 }) {
   const [message, setMessage] = useState("");
   const [added, setAdded] = useState(false);
+
   const hasStock = variants.some(
     (variant) => variant.availableStock > 0,
   );
@@ -65,6 +68,9 @@ export function VariantPicker({
               value={variant.id}
               disabled={variant.availableStock === 0}
               required={hasStock}
+              onChange={() => {
+                onVariantChange?.(variant.id);
+              }}
             />
 
             <span>
