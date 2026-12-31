@@ -6,6 +6,7 @@ import {
   Storefront,
   ProductPhoto,
 } from "@/components/fashion-storefront";
+import { LookbookProductLink } from "@/features/marketing/lookbook-product-link";
 
 export const metadata: Metadata = {
   title: "Lookbook Công sở thanh lịch | Fashion Fit",
@@ -85,15 +86,15 @@ export default function LookbookPage() {
                 key={look.slug}
                 className="ff-lookbook-card"
               >
-                <Link
-                  href={`/products/${look.slug}`}
+                <LookbookProductLink
+                  slug={look.slug}
                   className="ff-card-link"
                 >
                   <ProductPhoto
                     slug={look.slug}
                     name={look.name}
                   />
-                </Link>
+                </LookbookProductLink>
 
                 <div className="ff-lookbook-copy">
                   <p className="ff-kicker">{look.name}</p>
@@ -102,12 +103,12 @@ export default function LookbookPage() {
 
                   <p>{look.description}</p>
 
-                  <Link
-                    href={`/products/${look.slug}`}
+                  <LookbookProductLink
+                    slug={look.slug}
                     className="ff-button"
                   >
                     Xem sản phẩm
-                  </Link>
+                  </LookbookProductLink>
                 </div>
               </article>
             ))}
