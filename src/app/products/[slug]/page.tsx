@@ -43,6 +43,7 @@ async function ProductDetail({ params }: { params: Params }) {
         )}
 
         <SizeFitForm
+          productId={product.id}
           ranges={product.sizes}
           availableSizes={product.variants
             .filter((variant) => variant.availableStock > 0)
