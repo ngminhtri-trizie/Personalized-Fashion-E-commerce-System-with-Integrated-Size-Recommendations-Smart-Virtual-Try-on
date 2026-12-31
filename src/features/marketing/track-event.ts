@@ -1,4 +1,8 @@
-import { captureVisit } from "./visit";
+import {
+  captureVisit,
+  renewVisit,
+  type VisitContext,
+} from "./visit";
 
 export type MarketingEventName =
   | "page_view"
@@ -26,21 +30,36 @@ export async function trackEvent(
 
     if (!visit) return false;
 
-    const response = await fetch("/api/marketing/events", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "same-origin",
-      keepalive: true,
-      body: JSON.stringify({
-        ...visit,
-        event_key: crypto.randomUUID(),
-        event_name: eventName,
-        page_path: window.location.pathname,
-        ...details,
-      }),
-    });
+    const eventKey = crypto.randomUUID();
+    const pagePath = window.location.pathname;
+
+    function send(context: VisitContext) {
+      return fetch("/api/marketing/events", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        credentials: "same-origin",
+        keepalive: true,
+        body: JSON.stringify({
+          ...context,
+          event_key: eventKey,
+          event_name: eventName,
+          page_path: pagePath,
+          ...details,
+        }),
+      });
+    }
+
+    let response = await send(visit);
+
+    if (response.status === 409) {
+      const nextVisit = renewVisit(visit);
+
+      if (!nextVisit) return false;
+
+      response = await send(nextVisit);
+    }
 
     if (!response.ok) return false;
 

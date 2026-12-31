@@ -1,5 +1,6 @@
 "use client";
 
+import { trackEvent } from "@/features/marketing/track-event";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
@@ -68,7 +69,11 @@ export function CartCheckout() {
     setMessage("");
 
     try {
-      requestId.current ||= crypto.randomUUID();
+      if (!requestId.current) {
+        requestId.current = crypto.randomUUID();
+
+        void trackEvent("begin_checkout");
+      }
       const response = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

@@ -61,3 +61,38 @@ export function captureVisit(search: string): VisitContext | null {
     return null;
   }
 }
+export function renewVisit(
+  previous: VisitContext,
+): VisitContext | null {
+  if (typeof window === "undefined") return null;
+
+  const current = getVisit();
+
+  if (!current) return null;
+
+  if (current.visit_id !== previous.visit_id) {
+    const sameCampaign =
+      current.utm_source === previous.utm_source &&
+      current.utm_medium === previous.utm_medium &&
+      current.utm_campaign === previous.utm_campaign;
+
+    return sameCampaign ? current : null;
+  }
+
+  try {
+    const next: VisitContext = {
+      ...current,
+      visit_id: crypto.randomUUID(),
+      started_at: new Date().toISOString(),
+    };
+
+    sessionStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(next),
+    );
+
+    return next;
+  } catch {
+    return null;
+  }
+}
