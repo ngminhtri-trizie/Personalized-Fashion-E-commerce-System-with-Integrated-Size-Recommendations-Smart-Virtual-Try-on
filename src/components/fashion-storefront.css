@@ -23,7 +23,13 @@
 .ff-hero { display: grid; grid-template-columns: 44% 56%; min-height: 550px; margin-top: 28px; background: var(--ff-light); overflow: hidden; }
 .ff-hero-copy { padding: clamp(32px, 5vw, 74px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 22px; }
 .ff-shell .ff-kicker { color: var(--ff-olive); font-size: .78rem; font-weight: 700; letter-spacing: .15em; text-transform: uppercase; }
-.ff-shell h1, .ff-section h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: -.04em; }
+.ff-shell h1,
+.ff-section h2,
+.ff-shell .ff-lookbook-copy h3 {
+  font-family: "Playfair Display Variable", "Times New Roman", serif;
+  font-weight: 400;
+  letter-spacing: normal;
+}
 .ff-hero h1 { font-size: clamp(3rem, 6.45vw, 6.45rem); line-height: .99; }
 .ff-hero h1 em { color: #566044; }
 .ff-shell .ff-lead { color: var(--ff-muted); max-width: 36ch; line-height: 1.65; }
@@ -146,4 +152,7 @@
     grid-column: 2;
     grid-row: 1;
   }
+}
+.ff-size-info h2 {
+  line-height: 1.2;
 }
