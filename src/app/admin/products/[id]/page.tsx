@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 
+
 async function requireAdmin() {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session) redirect("/login");

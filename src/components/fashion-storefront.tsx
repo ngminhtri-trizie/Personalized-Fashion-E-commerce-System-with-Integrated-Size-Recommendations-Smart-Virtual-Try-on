@@ -7,6 +7,8 @@ import { fashionPhoto, formatFashionPrice } from "@/lib/fashion-storefront";
 import "./fashion-storefront.css";
 import { SignOutButton } from "@/components/account-controls";
 import { Sign } from "crypto";
+import { ProductImage } from "@/components/product-image";
+
 type ProductSummary = {
   id: number;
   slug: string;
@@ -115,25 +117,13 @@ export function ProductPhoto({
   name: string;
   priority?: boolean;
 }) {
-  const photo = fashionPhoto(slug);
-
   return (
-    <div className="ff-product-image">
-      {photo ? (
-        <Image
-          unoptimized
-          src={photo}
-          alt={name}
-          fill
-          preload={priority}
-          sizes="(max-width: 680px) 100vw, (max-width: 1000px) 55vw, 480px"
-        />
-      ) : (
-        <div className="ff-photo-placeholder">
-          Ảnh sản phẩm đang cập nhật
-        </div>
-      )}
-    </div>
+    <ProductImage
+      key={slug}
+      slug={slug}
+      name={name}
+      priority={priority}
+    />
   );
 }
 

@@ -1,4 +1,8 @@
-import { randomUUID } from "node:crypto";
+import {
+  randomUUID,
+  createHmac,
+  timingSafeEqual,
+} from "node:crypto";
 import { isIP } from "node:net";
 import type { PoolClient } from "pg";
 import { VNPay, type ReturnQueryFromVNPay } from "vnpay";
@@ -7,9 +11,31 @@ import { db } from "@/lib/db";
 class PaymentError extends Error {}
 
 function gateway() {
-  const { VNPAY_TMN_CODE: tmnCode, VNPAY_HASH_SECRET: secureSecret } = process.env;
-  if (!tmnCode || !secureSecret) throw new PaymentError("Chưa cấu hình VNPAY Sandbox.");
-  return new VNPay({ tmnCode, secureSecret, testMode: true, enableLog: false });
+  const tmnCode = process.env.VNPAY_TMN_CODE;
+  const secureSecret = process.env.VNPAY_HASH_SECRET;
+  const vnpayHost =
+    process.env.VNPAY_HOST || "https://sandbox.vnpayment.vn";
+
+  if (!tmnCode || !secureSecret) {
+    throw new PaymentError("Chưa cấu hình VNPAY Sandbox.");
+  }
+
+  if (
+    ![
+      "https://sandbox.vnpayment.vn",
+      "https://sandbox.vnpaytest.vn",
+    ].includes(vnpayHost)
+  ) {
+    throw new PaymentError("Địa chỉ VNPAY Sandbox không hợp lệ.");
+  }
+
+  return new VNPay({
+    tmnCode,
+    secureSecret,
+    vnpayHost,
+    testMode: false,
+    enableLog: false,
+  });
 }
 
 export function paymentErrorMessage(error: unknown) {
@@ -114,74 +140,555 @@ export async function startVnpayPayment(orderId: number, userId: string, ip: str
   });
 }
 
-export function verifiedVnpayQuery(params: URLSearchParams, fromIpn: boolean) {
+export function verifiedVnpayQuery(
+  params: URLSearchParams,
+  fromIpn: boolean,
+) {
   const pairs = [...params.entries()];
 
-  if (new Set(params.keys()).size !== pairs.length ||
-      params.get("vnp_TmnCode") !== process.env.VNPAY_TMN_CODE ||
-      !/^[0-9a-f]{32}$/.test(params.get("vnp_TxnRef") ?? "") ||
-      !/^\d+$/.test(params.get("vnp_Amount") ?? "") ||
-      !params.get("vnp_SecureHash")) return null;
+  if (
+    new Set(params.keys()).size !== pairs.length ||
+    params.get("vnp_TmnCode") !==
+      process.env.VNPAY_TMN_CODE ||
+    !/^[0-9a-f]{32}$/.test(
+      params.get("vnp_TxnRef") ?? "",
+    ) ||
+    !/^\d+$/.test(
+      params.get("vnp_Amount") ?? "",
+    ) ||
+    !params.get("vnp_SecureHash")
+  ) {
+    return null;
+  }
 
-  const query = Object.fromEntries(pairs) as ReturnQueryFromVNPay;
+  const query = Object.fromEntries(
+    pairs,
+  ) as ReturnQueryFromVNPay;
+
   const vnpay = gateway();
-  const verified = fromIpn ? vnpay.verifyIpnCall(query) : vnpay.verifyReturnUrl(query);
-  return verified.isVerified ? verified : null;
+
+  const verified = fromIpn
+    ? vnpay.verifyIpnCall(query)
+    : vnpay.verifyReturnUrl(query);
+
+  return verified.isVerified
+    ? verified
+    : null;
 }
 
-export async function recordVnpayIpn(params: URLSearchParams) {
-  const verified = verifiedVnpayQuery(params, true);
-  if (!verified) return { RspCode: "97", Message: "Invalid checksum" };
+// VNPAY gửi số tiền theo đơn vị VND nhân 100.
+function parseVnpayAmount(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw)) return null;
+
+  const amount = Number(raw);
+
+  if (
+    !Number.isSafeInteger(amount) ||
+    amount <= 0 ||
+    amount % 100 !== 0
+  ) {
+    return null;
+  }
+
+  return amount / 100;
+}
+
+type VerifiedPayment = {
+  ref: string;
+  amountVnd: number;
+  paid: boolean;
+  transaction: string;
+};
+
+async function applyVerifiedPayment(data: VerifiedPayment) {
+  if (
+    !Number.isSafeInteger(data.amountVnd) ||
+    data.amountVnd <= 0
+  ) {
+    return {
+      RspCode: "04",
+      Message: "Invalid amount",
+    };
+  }
+
+  if (
+    data.paid &&
+    (!/^\d{1,20}$/.test(data.transaction) ||
+      /^0+$/.test(data.transaction))
+  ) {
+    return {
+      RspCode: "99",
+      Message: "Invalid transaction",
+    };
+  }
 
   return inTransaction(async (client) => {
-    const { rows: [payment] } = await client.query<{
-      order_id: number; amount_vnd: string; status: string;
+    const {
+      rows: [payment],
+    } = await client.query<{
+      order_id: number;
+      amount_vnd: string;
+      status: string;
     }>(
-      `SELECT order_id, amount_vnd, status FROM public.payments
-       WHERE provider_ref=$1 FOR UPDATE`,
-      [verified.vnp_TxnRef],
+      `SELECT order_id, amount_vnd, status
+       FROM public.payments
+       WHERE provider_ref = $1
+       FOR UPDATE`,
+      [data.ref],
     );
-    if (!payment) return { RspCode: "01", Message: "Order not found" };
-    if (Number(payment.amount_vnd) !== verified.vnp_Amount) {
-      return { RspCode: "04", Message: "Invalid amount" };
-    }
-    if (payment.status !== "pending") {
-      return { RspCode: "02", Message: "Order already confirmed" };
+
+    if (!payment) {
+      return {
+        RspCode: "01",
+        Message: "Order not found",
+      };
     }
 
-    const response = String(verified.vnp_ResponseCode);
-    const status = String(verified.vnp_TransactionStatus ?? "");
-    if (!/^\d{1,2}$/.test(response) || !/^\d{1,2}$/.test(status)) {
-      return { RspCode: "99", Message: "Invalid status" };
+    if (Number(payment.amount_vnd) !== data.amountVnd) {
+      return {
+        RspCode: "04",
+        Message: "Invalid amount",
+      };
     }
-    const paid = verified.isSuccess && Number(status) === 0;
-    const transaction = String(verified.vnp_TransactionNo ?? "");
-    if (paid && (!/^\d{1,20}$/.test(transaction) || /^0+$/.test(transaction))) {
-      return { RspCode: "99", Message: "Invalid transaction" };
+
+    if (payment.status !== "pending") {
+      return {
+        RspCode: "02",
+        Message: "Order already confirmed",
+      };
     }
 
     const update = await client.query(
-      "UPDATE public.orders SET status=$2 WHERE id=$1 AND status='pending_payment'",
-      [payment.order_id, paid ? "paid" : "payment_failed"],
+      `UPDATE public.orders
+       SET status = $2
+       WHERE id = $1
+         AND status = 'pending_payment'`,
+      [
+        payment.order_id,
+        data.paid ? "paid" : "payment_failed",
+      ],
     );
-    if (update.rowCount !== 1) throw new Error("Trạng thái đơn không khớp giao dịch.");
 
-    for (const line of await orderLines(client, payment.order_id)) {
+    if (update.rowCount !== 1) {
+      throw new Error(
+        "Trạng thái đơn không khớp giao dịch.",
+      );
+    }
+
+    for (const line of await orderLines(
+      client,
+      payment.order_id,
+    )) {
       const updated = await client.query(
         `UPDATE public.product_variants
-         SET reserved_qty=reserved_qty-$2, stock_on_hand=stock_on_hand-$3
-         WHERE id=$1 AND reserved_qty >= $2`,
-        [line.variant_id, line.quantity, paid ? line.quantity : 0],
+         SET reserved_qty = reserved_qty - $2,
+             stock_on_hand = stock_on_hand - $3
+         WHERE id = $1
+           AND reserved_qty >= $2
+           AND stock_on_hand >= $3`,
+        [
+          line.variant_id,
+          line.quantity,
+          data.paid ? line.quantity : 0,
+        ],
       );
-      if (updated.rowCount !== 1) throw new Error("Tồn đã giữ không khớp đơn hàng.");
+
+      if (updated.rowCount !== 1) {
+        throw new Error(
+          "Tồn kho đã giữ không khớp đơn hàng.",
+        );
+      }
     }
 
     await client.query(
-      `UPDATE public.payments SET status=$2, provider_transaction=$3, updated_at=now()
-       WHERE provider_ref=$1`,
-      [verified.vnp_TxnRef, paid ? "paid" : "failed", paid ? transaction : null],
+      `UPDATE public.payments
+       SET status = $2,
+           provider_transaction = $3,
+           updated_at = now()
+       WHERE provider_ref = $1`,
+      [
+        data.ref,
+        data.paid ? "paid" : "failed",
+        data.paid ? data.transaction : null,
+      ],
     );
 
-    return { RspCode: "00", Message: "Confirm success" };
+    return {
+      RspCode: "00",
+      Message: "Confirm success",
+    };
   });
+}
+
+// Xử lý IPN do VNPAY gửi về
+export async function recordVnpayIpn(
+  params: URLSearchParams,
+) {
+  const verified = verifiedVnpayQuery(params, true);
+
+  if (!verified) {
+    return {
+      RspCode: "97",
+      Message: "Invalid checksum",
+    };
+  }
+
+  const response = String(
+    verified.vnp_ResponseCode,
+  );
+
+  const status = String(
+    verified.vnp_TransactionStatus ?? "",
+  );
+
+  if (
+    !/^\d{1,2}$/.test(response) ||
+    !/^\d{1,2}$/.test(status)
+  ) {
+    return {
+      RspCode: "99",
+      Message: "Invalid status",
+    };
+  }
+
+  const paid =
+    verified.isSuccess &&
+    Number(status) === 0;
+
+  const amountVnd = parseVnpayAmount(params.get("vnp_Amount"));
+
+  if (amountVnd === null) {
+    return {
+      RspCode: "04",
+      Message: "Invalid amount",
+    };
+  }
+
+  return applyVerifiedPayment({
+    ref: verified.vnp_TxnRef,
+    amountVnd,
+    paid,
+    transaction: String(
+      verified.vnp_TransactionNo ?? "",
+    ),
+  });
+}
+
+// Tạo chữ ký HMAC SHA512
+function queryHash(secret: string, data: string) {
+  return createHmac("sha512", secret)
+    .update(data, "utf8")
+    .digest("hex");
+}
+
+// So sánh chữ ký an toàn
+function validQueryHash(
+  expected: string,
+  received: string,
+) {
+  if (!/^[a-fA-F0-9]{128}$/.test(received)) {
+    return false;
+  }
+
+  return timingSafeEqual(
+    Buffer.from(expected, "hex"),
+    Buffer.from(received, "hex"),
+  );
+}
+
+const queryResponseFields = [
+  "vnp_ResponseId",
+  "vnp_Command",
+  "vnp_ResponseCode",
+  "vnp_Message",
+  "vnp_TmnCode",
+  "vnp_TxnRef",
+  "vnp_Amount",
+  "vnp_BankCode",
+  "vnp_PayDate",
+  "vnp_TransactionNo",
+  "vnp_TransactionType",
+  "vnp_TransactionStatus",
+  "vnp_OrderInfo",
+  "vnp_PromotionCode",
+  "vnp_PromotionAmount",
+] as const;
+
+// Chủ động truy vấn kết quả thanh toán
+export async function queryVnpayPayment(
+  ref: string,
+  userId: string,
+) {
+  if (!/^[0-9a-f]{32}$/.test(ref)) {
+    return;
+  }
+
+  const tmnCode = process.env.VNPAY_TMN_CODE;
+  const secret = process.env.VNPAY_HASH_SECRET;
+
+  const host =
+    process.env.VNPAY_HOST ||
+    "https://sandbox.vnpayment.vn";
+
+  if (!tmnCode || !secret) {
+    throw new PaymentError(
+      "Chưa cấu hình VNPAY Sandbox.",
+    );
+  }
+
+  if (
+    ![
+      "https://sandbox.vnpayment.vn",
+      "https://sandbox.vnpaytest.vn",
+    ].includes(host)
+  ) {
+    throw new PaymentError(
+      "Địa chỉ VNPAY không hợp lệ.",
+    );
+  }
+
+  // Kiểm tra quyền sở hữu đơn và giới hạn
+  // truy vấn một lần mỗi 10 giây.
+  const {
+    rows: [payment],
+  } = await db.query<{
+    order_id: number;
+    amount_vnd: string;
+    checkout_url: string;
+  }>(
+    `UPDATE public.payments p
+     SET updated_at = now()
+     FROM public.orders o
+     WHERE o.id = p.order_id
+       AND o.user_id = $2
+       AND p.provider_ref = $1
+       AND p.status = 'pending'
+       AND o.status = 'pending_payment'
+       AND p.updated_at <=
+           now() - interval '10 seconds'
+     RETURNING
+       p.order_id,
+       p.amount_vnd,
+       p.checkout_url`,
+    [ref, userId],
+  );
+
+  if (!payment) {
+    return;
+  }
+
+  const checkout = new URL(payment.checkout_url);
+
+  // Chỉ truy vấn giao dịch của merchant hiện tại.
+  if (
+    checkout.origin !== host ||
+    checkout.searchParams.get("vnp_TmnCode") !==
+      tmnCode ||
+    checkout.searchParams.get("vnp_TxnRef") !== ref
+  ) {
+    throw new PaymentError(
+      "Giao dịch không thuộc cấu hình VNPAY hiện tại.",
+    );
+  }
+
+  // Lấy thời điểm tạo giao dịch gốc từ URL
+  // thanh toán đã lưu trong PostgreSQL.
+  const transactionDate =
+    checkout.searchParams.get("vnp_CreateDate");
+
+  if (
+    !transactionDate ||
+    !/^\d{14}$/.test(transactionDate)
+  ) {
+    throw new PaymentError(
+      "Không xác định được ngày tạo giao dịch.",
+    );
+  }
+
+  const serverIp =
+    process.env.VNPAY_QUERY_IP || "127.0.0.1";
+
+  if (!isIP(serverIp)) {
+    throw new PaymentError(
+      "IP truy vấn VNPAY không hợp lệ.",
+    );
+  }
+
+  const request = {
+    vnp_RequestId: randomUUID().replaceAll("-", ""),
+    vnp_Version: "2.1.0",
+    vnp_Command: "querydr",
+    vnp_TmnCode: tmnCode,
+    vnp_TxnRef: ref,
+    vnp_TransactionDate: transactionDate,
+    vnp_CreateDate: String(
+      vietnamTime(new Date()),
+    ),
+    vnp_IpAddr: serverIp,
+    vnp_OrderInfo: `Query Fashion Fit FF-${payment.order_id}`,
+  };
+
+  const signData = [
+    request.vnp_RequestId,
+    request.vnp_Version,
+    request.vnp_Command,
+    request.vnp_TmnCode,
+    request.vnp_TxnRef,
+    request.vnp_TransactionDate,
+    request.vnp_CreateDate,
+    request.vnp_IpAddr,
+    request.vnp_OrderInfo,
+  ].join("|");
+
+  const response = await fetch(
+    new URL(
+      "/merchant_webapi/api/transaction",
+      host,
+    ),
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        ...request,
+        vnp_SecureHash: queryHash(
+          secret,
+          signData,
+        ),
+      }),
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+
+  if (!response.ok) {
+    console.warn(
+      "VNPAY QueryDR HTTP:",
+      response.status,
+    );
+    return;
+  }
+
+  const result = await response.json();
+
+  if (
+    !result ||
+    typeof result !== "object" ||
+    Array.isArray(result)
+  ) {
+    return;
+  }
+
+  const values = result as Record<
+    string,
+    unknown
+  >;
+
+  const get = (key: string) => {
+    const value = values[key];
+
+    return typeof value === "string" ||
+      typeof value === "number"
+      ? String(value)
+      : "";
+  };
+
+  const responseSignData =
+    queryResponseFields
+      .map((field) => get(field))
+      .join("|");
+
+  const expected = queryHash(
+    secret,
+    responseSignData,
+  );
+
+  if (
+    !validQueryHash(
+      expected,
+      get("vnp_SecureHash"),
+    )
+  ) {
+console.warn("VNPAY QueryDR: Invalid checksum", {
+  responseCode: get("vnp_ResponseCode"),
+  message: get("vnp_Message"),
+  transactionStatus: get("vnp_TransactionStatus"),
+  command: get("vnp_Command"),
+  responseFields: Object.keys(values),
+  signatureLength: get("vnp_SecureHash").length,
+  merchantMatches: get("vnp_TmnCode") === tmnCode,
+  referenceMatches: get("vnp_TxnRef") === ref,
+  queryEndpoint: new URL(
+    "/merchant_webapi/api/transaction",
+    host,
+  ).toString(),
+});
+    return;
+  }
+
+  if (
+    get("vnp_Command") !== "querydr" ||
+    get("vnp_TmnCode") !== tmnCode ||
+    get("vnp_TxnRef") !== ref ||
+    !get("vnp_ResponseId")
+  ) {
+    console.warn(
+      "VNPAY QueryDR: Invalid transaction data",
+    );
+    return;
+  }
+
+  const responseCode = get("vnp_ResponseCode");
+  const transactionStatus = get(
+    "vnp_TransactionStatus",
+  );
+
+  console.log(
+    "VNPAY QueryDR:",
+    {
+      orderId: payment.order_id,
+      responseCode,
+      transactionStatus,
+    },
+  );
+
+  // Chỉ xác nhận thanh toán khi VNPAY
+  // trả về thành công.
+  // Các trạng thái chưa rõ vẫn giữ pending.
+  if (
+    !/^0{1,2}$/.test(responseCode) ||
+    !/^0{1,2}$/.test(transactionStatus) ||
+    !/^0?1$/.test(
+      get("vnp_TransactionType"),
+    )
+  ) {
+    return;
+  }
+
+  const amountVnd = parseVnpayAmount(get("vnp_Amount"));
+
+  if (
+    amountVnd === null ||
+    amountVnd !== Number(payment.amount_vnd)
+  ) {
+    console.warn(
+      "VNPAY QueryDR: Invalid amount",
+    );
+    return;
+  }
+
+  const applied = await applyVerifiedPayment({
+    ref,
+    amountVnd,
+    paid: true,
+    transaction: get("vnp_TransactionNo"),
+  });
+
+  console.log(
+    "VNPAY QueryDR confirmation:",
+    applied.RspCode,
+  );
 }

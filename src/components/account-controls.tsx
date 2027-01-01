@@ -93,7 +93,12 @@ export function AccountForm() {
         {register ? "Đăng ký" : "Đăng nhập"}
       </h1>
 
-      <form className="space-y-3" onSubmit={submit}>
+      <form
+  method="post"
+  action="/login"
+  className="space-y-3"
+  onSubmit={submit}
+>
         {register && (
           <label className="block">
             Họ tên
