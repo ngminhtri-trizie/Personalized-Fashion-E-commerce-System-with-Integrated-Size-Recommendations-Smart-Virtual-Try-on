@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   try {
     const result = await createOrder(input, session.user.id);
     if (result.kind === "cart-changed") {
-      return Response.json({ error: "Giá hoặc tồn kho đã thay đổi. Vui lòng kiểm tra lại giỏ." }, { status: 409 });
+      return Response.json({ error: "Giỏ hàng, giá hoặc tồn kho đã thay đổi. Vui lòng kiểm tra lại giỏ." }, { status: 409 });
     }
 
     return Response.json(

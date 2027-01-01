@@ -2,6 +2,7 @@ import { validateSelections } from "@/features/cart/cart-types";
 import type { CartSelection } from "@/features/cart/cart-types";
 import { readCartQuote } from "@/lib/cart-quote";
 import { db } from "@/lib/db";
+import { lockCart, readCart } from "@/lib/cart";
 
 type OrderInput = {
   requestId: string;
@@ -58,6 +59,7 @@ export async function createOrder(input: OrderInput, userId: string): Promise<Or
 
   try {
     await client.query("BEGIN");
+    await lockCart(client, userId);
 
     const { rows: [order] } = await client.query<OrderResult>(`
       INSERT INTO public.orders (request_id, customer_name, customer_email, shipping_address, total_vnd, user_id)
@@ -80,6 +82,13 @@ export async function createOrder(input: OrderInput, userId: string): Promise<Or
       return { kind: "already-created", order: previous };
     }
 
+    const stored = await readCart(userId, client);
+    if (stored.length !== input.items.length ||
+        !stored.every(item => input.items.some(line => line.variantId === item.variantId && line.quantity === item.quantity))) {
+      await client.query("ROLLBACK");
+      return { kind: "cart-changed" };
+    }
+
     const quote = await readCartQuote(input.items, client);
     if (quote.missingIds.length || quote.totalVnd !== input.expectedTotalVnd ||
         quote.lines.some((line) => line.availableStock < line.quantity)) {
@@ -94,6 +103,7 @@ export async function createOrder(input: OrderInput, userId: string): Promise<Or
       `, [order.id, line.variantId, line.name, line.color, line.size, line.priceVnd, line.quantity]);
     }
 
+    await client.query("DELETE FROM public.cart_items WHERE user_id=$1", [userId]);
     await client.query("COMMIT");
     return { kind: "created", order };
   } catch (error) {

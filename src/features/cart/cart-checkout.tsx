@@ -4,7 +4,7 @@ import { trackEvent } from "@/features/marketing/track-event";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
-import { loadCart, saveCart } from "./cart-storage";
+import { loadCart, updateCartItem } from "./cart-storage";
 import type { CartQuote, CartSelection } from "./cart-types";
 import { maxItemQuantity } from "./cart-types";
 
@@ -19,10 +19,15 @@ export function CartCheckout() {
   const [paying, setPaying] = useState(false);
   const [paymentMessage, setPaymentMessage] = useState("");
   const requestId = useRef("");
+  const operation = useRef(false);
+  const [updating, setUpdating] = useState(false);
 
   useEffect(() => {
-    const timer = setTimeout(() => setItems(loadCart()), 0);
-    return () => clearTimeout(timer);
+    let active = true;
+    loadCart().then(next => { if (active) setItems(next); }).catch(error => {
+      if (active) setMessage(error instanceof Error ? error.message : "Không tải được giỏ.");
+    });
+    return () => { active = false; };
   }, []);
 
   useEffect(() => {
@@ -36,7 +41,8 @@ export function CartCheckout() {
       signal: controller.signal,
     }).then(async (response) => {
       if (!response.ok) throw new Error();
-      setQuote(await response.json());
+      const nextQuote = await response.json();
+      if (!controller.signal.aborted) setQuote(nextQuote);
     }).catch(() => {
       if (!controller.signal.aborted) setMessage("Không tải được giỏ. Hãy tải lại trang.");
     });
@@ -44,27 +50,30 @@ export function CartCheckout() {
     return () => controller.abort();
   }, [items]);
 
-  function updateItem(variantId: number, quantity: number) {
-    const next = (items ?? [])
-      .map((item) => item.variantId === variantId ? { ...item, quantity } : item)
-      .filter((item) => item.quantity > 0);
-
+  async function updateItem(variantId: number, quantity: number) {
+    if (operation.current) return;
+    operation.current = true;
+    setUpdating(true);
+    setMessage("");
     try {
-      saveCart(next);
+      const next = await updateCartItem(variantId, quantity);
       setQuote(null);
-      setMessage("");
       requestId.current = "";
       setItems(next);
-    } catch {
-      setMessage("Không lưu được giỏ trong trình duyệt.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Không lưu được giỏ.");
+    } finally {
+      operation.current = false;
+      setUpdating(false);
     }
   }
 
   async function submitOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!items?.length || !quote || submitting) return;
+    if (!items?.length || !quote || operation.current) return;
 
     const data = new FormData(event.currentTarget);
+    operation.current = true;
     setSubmitting(true);
     setMessage("");
 
@@ -93,17 +102,21 @@ export function CartCheckout() {
         if (response.status === 409) {
           requestId.current = "";
           setQuote(null);
-          setItems([...items]);
+          try {
+            setItems(await loadCart());
+          } catch {
+            setMessage("Giỏ đã thay đổi. Vui lòng tải lại trang.");
+          }
         }
         return;
       }
 
       setReceipt(result);
-      try { saveCart([]); } catch { /* The confirmed order is still available on screen. */ }
       setItems([]);
     } catch {
       setMessage("Chưa nhận được kết quả. Hãy thử gửi lại để kiểm tra đơn.");
     } finally {
+      operation.current = false;
       setSubmitting(false);
     }
   }
@@ -146,7 +159,7 @@ export function CartCheckout() {
     </div>
   );
 
-  if (!items) return <p>Đang tải giỏ hàng…</p>;
+  if (!items) return <p role="status">{message || "Đang tải giỏ hàng…"} {message && <Link href="/login">Đăng nhập</Link>}</p>;
   if (!items.length) return <p>Giỏ hàng đang trống. <Link className="ff-text-link" href="/products">Xem sản phẩm</Link></p>;
 
   const hasStock = quote && quote.missingIds.length === 0 &&
@@ -164,20 +177,20 @@ export function CartCheckout() {
             <div className="ff-cart-quantity">
               <label>
                 Số lượng
-                <select value={line.quantity} disabled={submitting}
+                <select value={line.quantity} disabled={submitting || updating}
                   onChange={(e) => updateItem(line.variantId, Number(e.target.value))}>
                   {Array.from({ length: maxItemQuantity }, (_, index) => index + 1)
                     .map((quantity) => <option key={quantity}>{quantity}</option>)}
                 </select>
               </label>
               <button type="button" onClick={() => updateItem(line.variantId, 0)}
-                disabled={submitting}>Xóa</button>
+                disabled={submitting || updating}>Xóa</button>
             </div>
           </article>
         ))}
         {quote?.missingIds.map((id) => (
           <p key={id}>Sản phẩm không còn bán.{" "}
-            <button type="button" onClick={() => updateItem(id, 0)}>Xóa khỏi giỏ</button>
+            <button type="button" onClick={() => updateItem(id, 0)} disabled={submitting || updating}>Xóa khỏi giỏ</button>
           </p>
         ))}
       </section>
@@ -188,7 +201,7 @@ export function CartCheckout() {
         <label>Email <input name="customerEmail" type="email" autoComplete="email" required maxLength={254} /></label>
         <label>Địa chỉ nhận hàng <textarea name="shippingAddress" autoComplete="street-address" required minLength={5} maxLength={350} /></label>
         {quote && <p><strong>Tổng tiền hàng {currency.format(quote.totalVnd)}</strong></p>}
-        <button className="ff-button" type="submit" disabled={!hasStock || submitting}>
+        <button className="ff-button" type="submit" disabled={!hasStock || submitting || updating}>
           {submitting ? "Đang gửi đơn…" : "Tạo đơn chờ thanh toán"}
         </button>
         <p role="status">{message}</p>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { addCartItem } from "./cart-storage";
 import { trackEvent } from "@/features/marketing/track-event";
 
@@ -22,34 +22,33 @@ export function VariantPicker({
   const [message, setMessage] = useState("");
   const [added, setAdded] = useState(false);
 
+  const busy = useRef(false);
+  const [adding, setAdding] = useState(false);
+
   const hasStock = variants.some(
     (variant) => variant.availableStock > 0,
   );
 
   return (
     <form
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault();
-
-        const variantId = Number(
-          new FormData(event.currentTarget).get("variantId"),
-        );
-
+        if (busy.current) return;
+        const variantId = Number(new FormData(event.currentTarget).get("variantId"));
+        busy.current = true;
+        setAdding(true);
+        setMessage("");
         try {
-          if (addCartItem(variantId)) {
-            setAdded(true);
-            setMessage("Đã thêm áo vào giỏ.");
-
-            void trackEvent("add_to_cart", {
-              variant_id: variantId,
-            });
-          } else {
-            setAdded(false);
-            setMessage("Giỏ đã đạt giới hạn số lượng.");
-          }
-        } catch {
+          await addCartItem(variantId);
+          setAdded(true);
+          setMessage("Đã thêm sản phẩm vào giỏ.");
+          void trackEvent("add_to_cart", { variant_id: variantId });
+        } catch (error) {
           setAdded(false);
-          setMessage("Không lưu được giỏ trong trình duyệt.");
+          setMessage(error instanceof Error ? error.message : "Không lưu được giỏ hàng.");
+        } finally {
+          busy.current = false;
+          setAdding(false);
         }
       }}
     >
@@ -66,7 +65,7 @@ export function VariantPicker({
               type="radio"
               name="variantId"
               value={variant.id}
-              disabled={variant.availableStock === 0}
+              disabled={adding || variant.availableStock === 0}
               required={hasStock}
               onChange={() => {
                 onVariantChange?.(variant.id);
@@ -87,8 +86,8 @@ export function VariantPicker({
       </fieldset>
 
       {hasStock && (
-        <button className="ff-button" type="submit">
-          Thêm vào giỏ
+        <button className="ff-button" type="submit" disabled={adding}>
+          {adding ? "Đang thêm…" : "Thêm vào giỏ"}
         </button>
       )}
 
