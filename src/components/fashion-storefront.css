@@ -156,3 +156,148 @@
 .ff-size-info h2 {
   line-height: 1.2;
 }
+
+
+/* Advanced product filters */
+
+.ff-filters.ff-advanced-filters {
+  display: grid;
+  grid-template-columns: repeat(
+    4,
+    minmax(0, 1fr)
+  );
+  gap: 18px;
+  padding: 24px;
+  margin-bottom: 24px;
+  background: #ffffff;
+  border: 1px solid #d8d2c5;
+  border-radius: 8px;
+  align-items: end;
+}
+
+.ff-advanced-filters label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #414a34;
+}
+
+.ff-advanced-filters input:not([type="checkbox"]),
+.ff-advanced-filters select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  padding: 10px 12px;
+  border: 1px solid #d8d2c5;
+  border-radius: 4px;
+  background: #faf9f6;
+  color: #252820;
+  font: inherit;
+}
+
+.ff-advanced-filters input:focus,
+.ff-advanced-filters select:focus {
+  outline: 2px solid #727f60;
+  outline-offset: 2px;
+}
+
+.ff-advanced-filters .ff-filter-check {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.ff-filter-check input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #414a34;
+}
+
+.ff-filter-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.ff-filter-reset {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 22px;
+  border: 1px solid #414a34;
+  border-radius: 4px;
+  color: #414a34;
+  text-decoration: none;
+}
+
+.ff-filter-reset:hover {
+  background: #f1f3ed;
+}
+
+.ff-results-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  font-size: 14px;
+  color: #626859;
+}
+
+.ff-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 40px 0 20px;
+}
+
+.ff-pagination a {
+  padding: 10px 18px;
+  border: 1px solid #d8d2c5;
+  color: #414a34;
+  text-decoration: none;
+}
+
+.ff-pagination a:hover {
+  background: #414a34;
+  color: white;
+}
+
+@media (max-width: 1000px) {
+  .ff-filters.ff-advanced-filters {
+    grid-template-columns: repeat(
+      2,
+      minmax(0, 1fr)
+    );
+  }
+}
+
+@media (max-width: 600px) {
+  .ff-filters.ff-advanced-filters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 16px;
+    gap: 14px;
+  }
+
+  .ff-filter-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .ff-filter-actions .ff-button,
+  .ff-filter-reset {
+    width: 100%;
+    text-align: center;
+  }
+}
